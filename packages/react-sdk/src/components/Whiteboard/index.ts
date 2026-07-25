@@ -15,8 +15,10 @@
  */
 
 export {
+  moveShiftMultiplier,
   gridCellSize,
   infiniteCanvasMode,
+  moveStepSize,
   whiteboardHeight,
   whiteboardWidth,
 } from './constants';
