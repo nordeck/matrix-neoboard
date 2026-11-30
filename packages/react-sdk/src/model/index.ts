@@ -35,6 +35,20 @@ export {
   isValidDocumentSnapshotRoomEvent,
 } from './documentSnapshot';
 export type { DocumentSnapshot } from './documentSnapshot';
+export {
+  STATE_EVENT_IMAGE_PACK,
+  getStickerPacks,
+  isValidImagePackEvent,
+} from './imagePackEvent';
+export type {
+  ImagePackEvent,
+  ImagePackImage,
+  ImagePackImageInfo,
+  ImagePackMeta,
+  ImagePackUsage,
+  Sticker,
+  StickerPack,
+} from './imagePackEvent';
 export { STATE_EVENT_ROOM_NAME, isValidRoomNameEvent } from './roomNameEvent';
 export type { RoomNameEvent } from './roomNameEvent';
 export {

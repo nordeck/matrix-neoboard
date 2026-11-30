@@ -29,6 +29,7 @@ import {
   DocumentChunk,
   DocumentCreate,
   DocumentSnapshot,
+  ImagePackEvent,
   ROOM_EVENT_4143_RTC_MEMBER,
   RoomNameEvent,
   RtcMember,
@@ -148,6 +149,41 @@ export function mockRoomVersion12CreateEvent({
     origin_server_ts: 0,
     event_id: '$event-id-0',
     room_id: '!room-id',
+  };
+}
+
+/**
+ * Create a matrix image pack event with known test data.
+ *
+ * @remarks Only use for tests
+ */
+export function mockImagePack({
+  room_id = '!room-id:example.com',
+  state_key = 'pack-1',
+  content = {},
+}: {
+  room_id?: string;
+  state_key?: string;
+  content?: Partial<ImagePackEvent>;
+} = {}): StateEvent<ImagePackEvent> {
+  return {
+    type: 'm.room.image_pack',
+    sender: '@user-id',
+    content: {
+      images: {
+        cat: {
+          url: 'mxc://example.com/cat',
+          body: 'A cat',
+          info: { w: 256, h: 128, mimetype: 'image/png' },
+        },
+      },
+      pack: { display_name: 'Animals', usage: ['sticker'] },
+      ...content,
+    },
+    state_key,
+    origin_server_ts: 0,
+    event_id: `$event-id-${state_key}`,
+    room_id,
   };
 }
 
