@@ -1,5 +1,5 @@
 /*
- * Copyright 2026 Nordeck IT + Consulting GmbH
+ * Copyright 2026 Element Creations Ltd
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
