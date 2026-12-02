@@ -143,13 +143,15 @@ export function MoveShortcuts() {
     preventDefault: true,
     enableOnContentEditable: true,
     scopes: HOTKEY_SCOPE_WHITEBOARD,
-    ignoreModifiers: true,
   } as const;
 
   useHotkeys('arrowup', handleMoveUp, options, [handleMoveUp]);
   useHotkeys('arrowdown', handleMoveDown, options, [handleMoveDown]);
   useHotkeys('arrowleft', handleMoveLeft, options, [handleMoveLeft]);
-  useHotkeys('arrowright', handleMoveRight, options, [handleMoveRight]);
+useHotkeys(['arrowup', 'shift+arrowup'], handleMoveUp, options, [handleMoveUp]);
+useHotkeys(['arrowdown', 'shift+arrowdown'], handleMoveDown, options, [handleMoveDown]);
+useHotkeys(['arrowleft', 'shift+arrowleft'], handleMoveLeft, options, [handleMoveLeft]);
+useHotkeys(['arrowright', 'shift+arrowright'], handleMoveRight, options, [handleMoveRight]);
 
   return null;
 }

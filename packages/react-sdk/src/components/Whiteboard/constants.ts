@@ -45,4 +45,4 @@ export const zoomMax = 4;
 export const zoomMin = 0.05;
 
 export const moveStepSize = 1;
-export const MoveShiftMultiplier = 5;
+export const moveShiftMultiplier = 5;
