@@ -395,38 +395,6 @@ jobs:
           git tag $TAG
           git push origin $TAG
 
-  deploy:
-    if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
-    name: Deploy to Dev
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    needs: build
-    steps:
-      - name: Generate GitHub token
-        if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
-        id: generate_token
-        uses: tibdex/github-app-token@3beb63f4bd073e61482598c45c71c1019b59b73a # @v2.1.0
-        with:
-          app_id: ${{ secrets.GH_APP_OS_APP_ID }}
-          private_key: ${{ secrets.GH_APP_OS_PRIVATE_KEY }}
-
-      - name: Trigger Workflow
-        uses: actions/github-script@v7
-        with:
-          github-token: ${{ steps.generate_token.outputs.token }}
-          script: |
-            github.rest.actions.createWorkflowDispatch({
-              owner: 'nordeck',
-              repo: '${{ vars.GITOPS_DEPLOY_REPOSITORY }}',
-              workflow_id: 'deployment.yml',
-              ref: 'main',
-              inputs: {
-                environment: '${{ vars.GITOPS_DEPLOY_ENVIRONMENT}}',
-                application: 'matrix-neoboard',
-                tag: '${{ github.sha }}'
-              }
-            })
-
   deploy-on-neotoolsuite-dev:
     if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
     name: Deploy to Neotoolsuite Dev
