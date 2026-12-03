@@ -14,17 +14,8 @@
  * limitations under the License.
  */
 
-import { useWidgetApi } from '@matrix-widget-toolkit/react';
 import { styled } from '@mui/material';
-import { IDownloadFileActionFromWidgetResponseData } from 'matrix-widget-api';
-import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { getSVGUnsafe } from '../../../imageUtils';
-import {
-  acquireImageUrl,
-  convertMxcToHttpUrl,
-  releaseImageUrl,
-  WidgetApiActionError,
-} from '../../../lib';
+import React, { useCallback, useState } from 'react';
 import { ImageElement } from '../../../state';
 import {
   ElementContextMenu,
@@ -35,6 +26,7 @@ import {
 import { ElementFrameOverlay } from '../ElementFrameOverlay';
 import { ImagePlaceholder } from './ImagePlaceholder';
 import { Skeleton } from './Skeleton';
+import { useMxcImageUrl } from './useMxcImageUrl';
 
 type ImageDisplayProps = Omit<ImageElement, 'kind'> &
   WithExtendedSelectionProps & {
@@ -72,90 +64,20 @@ function ImageDisplay({
   elementMovedHasFrame,
   rotation,
 }: ImageDisplayProps) {
-  const widgetApi = useWidgetApi();
-  const [loadError, setLoadError] = useState(false);
+  const { imageUri, error: downloadError } = useMxcImageUrl(mxc, baseUrl);
+  const [renderError, setRenderError] = useState(false);
   const [loading, setLoading] = useState(true);
-  const [imageUri, setImageUri] = useState<undefined | string>();
+  const loadError = downloadError || renderError;
 
   const handleLoad = useCallback(() => {
     setLoading(false);
-    setLoadError(false);
-  }, [setLoading, setLoadError]);
+    setRenderError(false);
+  }, [setLoading, setRenderError]);
 
   const handleLoadError = useCallback(() => {
     setLoading(false);
-    setLoadError(true);
-  }, [setLoading, setLoadError]);
-
-  // Track whether this effect instance is still live. Using a ref so the
-  // .then()/.catch() closures always read the current value without needing
-  // to be listed as effect dependencies.
-  const cancelledRef = useRef(false);
-
-  useEffect(() => {
-    cancelledRef.current = false;
-
-    const download = async (): Promise<string> => {
-      let result: IDownloadFileActionFromWidgetResponseData;
-      try {
-        result = await widgetApi.downloadFile(mxc);
-      } catch {
-        throw new WidgetApiActionError('downloadFile not available');
-      }
-
-      if (!(result.file instanceof Blob)) {
-        throw new Error('Got non Blob file response');
-      }
-
-      // Check if the blob is an SVG
-      // The try catch is because of the blob to text conversion
-      let blob: Blob;
-      try {
-        const text = await result.file.text();
-
-        // Check if the string is an SVG
-        // We use this call as a condition here. If it works we know it's an SVG. If it throws an error we know it's not an SVG
-        getSVGUnsafe(text);
-        blob = result.file.slice(0, result.file.size, 'image/svg+xml');
-      } catch {
-        // If it fails, return the blob as is
-        blob = result.file.slice(0, result.file.size);
-      }
-
-      const url = URL.createObjectURL(blob);
-      if (url === '') {
-        throw new Error('Failed to create object URL');
-      }
-      return url;
-    };
-
-    acquireImageUrl(mxc, download)
-      .then((url: string) => {
-        if (!cancelledRef.current) {
-          setImageUri(url);
-        }
-        return undefined;
-      })
-      .catch((error: Error) => {
-        if (cancelledRef.current) return;
-        if (error instanceof WidgetApiActionError) {
-          // Widget API unavailable — fall back to plain HTTP URL (not cached,
-          // no blob to revoke).
-          const httpUrl = convertMxcToHttpUrl(mxc, baseUrl);
-          setImageUri(httpUrl ?? '');
-        } else {
-          setLoadError(true);
-        }
-      });
-
-    return () => {
-      cancelledRef.current = true;
-      // Always release — acquireImageUrl always increments the ref count.
-      // releaseImageUrl is a no-op if the entry was already removed (e.g. on
-      // download failure).
-      releaseImageUrl(mxc);
-    };
-  }, [baseUrl, mxc, widgetApi]);
+    setRenderError(true);
+  }, [setLoading, setRenderError]);
 
   const renderedSkeleton =
     loading && !loadError ? (

@@ -36,6 +36,7 @@ import { UploadIcon } from '../icons/UploadIcon';
 import { useSlideImageUpload } from '../ImageUpload';
 import { ActiveTool, useLayoutState } from '../Layout';
 import { PenToolsBar } from '../PenToolsBar';
+import { StickerPickerButton } from '../StickerPicker';
 import { FrameButton } from './FrameButton';
 import { SecondaryToolbarWrapper } from './SecondaryToolbarWrapper';
 
@@ -173,6 +174,7 @@ export function ToolsBar() {
           >
             <UploadIcon sx={{ height: 22 }} />
           </ToolbarButton>
+          <StickerPickerButton disabled={isLocked} />
         </ToolbarRadioGroup>
       </Toolbar>
       {/* Container is directly after Toolbar in DOM so that you can enter the secondary toolbar by using tab and back using shift-tab */}

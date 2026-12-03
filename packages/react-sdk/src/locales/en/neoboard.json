@@ -360,6 +360,10 @@
       "title": "Unable to display the board"
     }
   },
+  "stickerPicker": {
+    "insert": "Insert sticker {{name}}",
+    "packs": "Sticker packs"
+  },
   "textColorPicker": {
     "title": "Pick a text color"
   },
@@ -383,6 +387,7 @@
     "rectangleTool": "Rectangle",
     "roundedRectangleTool": "Rounded rectangle",
     "selectTool": "Select",
+    "stickerTool": "Stickers",
     "stickyNote": "Sticky note",
     "textTool": "Text",
     "title": "Tools",
