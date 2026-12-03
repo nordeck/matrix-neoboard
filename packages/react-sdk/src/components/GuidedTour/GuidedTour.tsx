@@ -85,7 +85,6 @@ export function GuidedTour({ disabled }: GuidedTourProps) {
         <Trans
           i18nKey="guidedTour.settings.content"
           ns="neoboard"
-          values={{ productName }}
         >
           <p>
             Using the settings, you can export your board data and import it
@@ -120,7 +119,6 @@ export function GuidedTour({ disabled }: GuidedTourProps) {
         <Trans
           i18nKey="guidedTour.collaborationBar.content"
           ns="neoboard"
-          values={{ productName }}
         >
           <p>
             To see who is currently active on the board, just look here. You
