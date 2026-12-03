@@ -446,4 +446,26 @@ describe('<MoveShortcuts>', () => {
       y: 100,
     });
   });
+
+  it.each(['{ArrowUp}', '{ArrowDown}', '{ArrowLeft}', '{ArrowRight}'])(
+    'should not move a locked element with %s',
+    async (key) => {
+      const activeSlide = activeWhiteboardInstance.getSlide('slide-0');
+      activeSlide.updateElement('element-0', { locked: true });
+      activeSlide.setActiveElementIds(['element-0', 'element-1']);
+
+      render(<MoveShortcuts />, { wrapper: Wrapper });
+
+      await userEvent.keyboard(key);
+
+      expect(activeSlide.getElement('element-0')?.position).toEqual({
+        x: 100,
+        y: 100,
+      });
+      expect(activeSlide.getElement('element-1')?.position).toEqual({
+        x: 200,
+        y: 200,
+      });
+    },
+  );
 });

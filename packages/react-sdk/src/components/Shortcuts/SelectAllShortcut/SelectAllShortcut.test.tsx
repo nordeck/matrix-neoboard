@@ -125,6 +125,35 @@ describe('<SelectAllShortcut>', () => {
     },
   );
 
+  it('should not select locked elements', async () => {
+    activeSlide.updateElement('element-2', { locked: true });
+
+    render(<SelectAllShortcut />, { wrapper: Wrapper });
+
+    await userEvent.keyboard('{Control>}a{/Control}');
+
+    expect(activeSlide.getActiveElementIds()).toEqual([
+      'element-0',
+      'element-1',
+      'frame-0',
+    ]);
+  });
+
+  it('should select nothing if all elements are locked', async () => {
+    activeSlide.updateElements(
+      activeSlide.getElementIds().map((elementId) => ({
+        elementId,
+        patch: { locked: true },
+      })),
+    );
+
+    render(<SelectAllShortcut />, { wrapper: Wrapper });
+
+    await userEvent.keyboard('{Control>}a{/Control}');
+
+    expect(activeSlide.getActiveElementIds()).toEqual([]);
+  });
+
   it('should ignore select all if keyboard scope is disabled', async () => {
     render(
       <DisableWhiteboardHotkeys>
@@ -223,6 +252,17 @@ describe('<SelectAllShortcut>', () => {
         'element-0',
         'element-1',
       ]);
+    });
+
+    it('should not select locked elements inside the active frame', async () => {
+      activeSlide.updateElement('element-0', { locked: true });
+      setPresentationMode(true, true);
+
+      render(<SelectAllShortcut />, { wrapper: Wrapper });
+
+      await userEvent.keyboard('{Control>}a{/Control}');
+
+      expect(activeSlide.getActiveElementIds()).toEqual(['element-1']);
     });
 
     it('should select elements inside the active frame if presenting', async () => {

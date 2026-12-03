@@ -14,35 +14,54 @@
  * limitations under the License.
  */
 
-import React from 'react';
+import React, { useCallback } from 'react';
 import { useHotkeys } from 'react-hotkeys-hook';
 import { useToggleBold, useToggleItalic } from '../../../lib/text-formatting';
+import { isSelectionLocked, useWhiteboardSlideInstance } from '../../../state';
 import { HOTKEY_SCOPE_WHITEBOARD } from '../../WhiteboardHotkeysProvider';
 
 export const TextFormattingShortcuts: React.FC = function () {
   const { toggleBold } = useToggleBold();
   const { toggleItalic } = useToggleItalic();
+  const slideInstance = useWhiteboardSlideInstance();
+
+  // The text formatting of locked elements can't be changed
+  const handleToggleBold = useCallback(() => {
+    if (
+      !isSelectionLocked(slideInstance, slideInstance.getActiveElementIds())
+    ) {
+      toggleBold();
+    }
+  }, [slideInstance, toggleBold]);
+
+  const handleToggleItalic = useCallback(() => {
+    if (
+      !isSelectionLocked(slideInstance, slideInstance.getActiveElementIds())
+    ) {
+      toggleItalic();
+    }
+  }, [slideInstance, toggleItalic]);
 
   useHotkeys(
     ['ctrl+b', 'meta+b'],
-    toggleBold,
+    handleToggleBold,
     {
       preventDefault: true,
       enableOnContentEditable: true,
       scopes: HOTKEY_SCOPE_WHITEBOARD,
     },
-    [toggleBold],
+    [handleToggleBold],
   );
 
   useHotkeys(
     ['ctrl+i', 'meta+i'],
-    toggleItalic,
+    handleToggleItalic,
     {
       preventDefault: true,
       enableOnContentEditable: true,
       scopes: HOTKEY_SCOPE_WHITEBOARD,
     },
-    [toggleItalic],
+    [handleToggleItalic],
   );
 
   return null;

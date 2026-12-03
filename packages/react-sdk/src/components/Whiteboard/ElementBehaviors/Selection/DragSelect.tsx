@@ -99,6 +99,7 @@ export function DragSelect() {
         allElements,
         (e) =>
           e.type !== 'frame' &&
+          !e.locked &&
           !(
             isInfiniteCanvasPresentationEdit(presentationState) &&
             e.attachedFrame !== activeId

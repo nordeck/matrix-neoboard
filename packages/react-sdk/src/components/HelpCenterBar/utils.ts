@@ -67,6 +67,14 @@ export const SHORTCUTS: ShortcutItem[] = [
     macKeys: 'meta+d',
   },
   {
+    ...t(
+      'helpCenter.shortcuts.elementOperations.lock',
+      'Lock or unlock selected element(s)',
+    ),
+    keys: 'ctrl+shift+l',
+    macKeys: 'meta+shift+l',
+  },
+  {
     ...t('helpCenter.shortcuts.elementOperations.undo', 'Undo'),
     keys: 'ctrl+z',
     macKeys: 'meta+z',

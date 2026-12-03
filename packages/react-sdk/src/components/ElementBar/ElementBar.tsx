@@ -16,7 +16,11 @@
 
 import React, { PropsWithChildren } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useActiveElements, useElements } from '../../state';
+import {
+  useActiveElements,
+  useElements,
+  useIsSelectionLocked,
+} from '../../state';
 import { Toolbar } from '../common/Toolbar';
 import { ElementColorPicker } from './ColorPickerButton/ElementColorPicker';
 import { TextColorPicker } from './ColorPickerButton/TextColorPicker';
@@ -42,10 +46,23 @@ function ElementBar({
   const { strokeWidth } = useActivePathStrokeWidth();
   const { activeElementIds } = useActiveElements();
   const activeElements = Object.values(useElements(activeElementIds));
+  const isSelectionLocked = useIsSelectionLocked(activeElementIds);
 
   const hasColoredElements = activeElements.some(
     (e) => e.type === 'shape' || e.type === 'path',
   );
+
+  // A locked selection (including elements attached to frames) can
+  // only be duplicated or deleted. Unlocking is done via the context menu or
+  // the keyboard shortcut (see NEO-1070).
+  if (isSelectionLocked) {
+    return (
+      <Toolbar aria-label={toolbarTitle}>
+        <DuplicateActiveElementButton />
+        <DeleteActiveElementButton />
+      </Toolbar>
+    );
+  }
 
   return (
     <Toolbar aria-label={toolbarTitle}>

@@ -53,6 +53,10 @@ export function SelectAllShortcut() {
       }
     }
 
+    // Locked elements can only be selected by clicking them
+    const elements = slideInstance.getElements(elementIds);
+    elementIds = elementIds.filter((elementId) => !elements[elementId]?.locked);
+
     if (elementIds.length > 0) {
       slideInstance.setActiveElementIds(elementIds);
     }

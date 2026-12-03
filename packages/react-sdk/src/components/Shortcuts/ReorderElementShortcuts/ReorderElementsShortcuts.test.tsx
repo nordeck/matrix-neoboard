@@ -469,4 +469,25 @@ describe('<ReorderElementsShortcuts>', () => {
       ]);
     },
   );
+
+  it.each([
+    '{Control>}{ArrowUp}{/Control}',
+    '{Control>}{ArrowDown}{/Control}',
+    '{Control>}{Shift>}{ArrowUp}{/Shift}{/Control}',
+    '{Control>}{Shift>}{ArrowDown}{/Shift}{/Control}',
+  ])('should not reorder a locked element with %s', async (key) => {
+    const activeSlide = activeWhiteboardInstance.getSlide('slide-0');
+    activeSlide.updateElement('element-1', { locked: true });
+    activeSlide.setActiveElementId('element-1');
+
+    render(<ReorderElementsShortcuts />, { wrapper: Wrapper });
+
+    await userEvent.keyboard(key);
+
+    expect(activeSlide.getElementIds()).toEqual([
+      'element-0',
+      'element-1',
+      'element-2',
+    ]);
+  });
 });

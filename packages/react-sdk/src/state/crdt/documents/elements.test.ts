@@ -365,6 +365,20 @@ describe('isValidElement', () => {
     expect(isValidElement(data)).toBe(true);
   });
 
+  it.each([
+    ['shape', mockEllipseElement()],
+    ['path', mockLineElement()],
+    ['frame', mockFrameElement()],
+    ['image', mockImageElement()],
+  ])('should accept a lock state for a %s element', (_, element) => {
+    expect(isValidElement({ ...element, locked: true })).toBe(true);
+    expect(isValidElement({ ...element, locked: false })).toBe(true);
+  });
+
+  it.each([null, 'true', 1])('should reject the lock state %j', (locked) => {
+    expect(isValidElement({ ...mockEllipseElement(), locked })).toBe(false);
+  });
+
   it('should accept frame element', () => {
     const data = {
       type: 'frame',

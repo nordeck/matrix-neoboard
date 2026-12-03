@@ -114,4 +114,26 @@ describe('<ElementBorder />', () => {
       ).not.toBeInTheDocument();
     }
   });
+
+  it.each`
+    state         | locked   | color
+    ${'unlocked'} | ${false} | ${'#1976d2'}
+    ${'locked'}   | ${true}  | ${'#9e9e9e'}
+  `(
+    'should render the border of a $state selection in $color',
+    ({ locked, color }) => {
+      activeSlide.setActiveElementIds(['element-0']);
+
+      render(<ElementBorder elementIds={['element-0']} locked={locked} />, {
+        wrapper: Wrapper,
+      });
+
+      for (const side of ['top', 'right', 'bottom', 'left']) {
+        expect(screen.getByTestId(`element-0-border-${side}`)).toHaveAttribute(
+          'stroke',
+          color,
+        );
+      }
+    },
+  );
 });

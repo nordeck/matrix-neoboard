@@ -15,10 +15,14 @@
  */
 
 import { styled } from '@mui/material';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useUnmount } from 'react-use';
 import { findForegroundColor } from '../../../../lib';
-import { TextAlignment, useWhiteboardSlideInstance } from '../../../../state';
+import {
+  TextAlignment,
+  useIsSelectionLocked,
+  useWhiteboardSlideInstance,
+} from '../../../../state';
 import { TextFontFamily } from '../../../../state/crdt/documents/elements';
 import { TextEditor } from './TextEditor';
 
@@ -82,6 +86,13 @@ export const TextElement = ({
   const slideInstance = useWhiteboardSlideInstance();
   const [unsubmittedText, setUnsubmittedText] = useState(text);
   const activeElement = slideInstance.getElement(elementId);
+  // Only observe the lock state of the active element to avoid a document
+  // subscription for every text element on the board
+  const elementIds = useMemo(
+    () => (active ? [elementId] : []),
+    [active, elementId],
+  );
+  const isLocked = useIsSelectionLocked(elementIds);
   const color = textColor ?? findForegroundColor(fillColor);
 
   useEffect(() => {
@@ -132,7 +143,7 @@ export const TextElement = ({
         contentItalic={textItalic}
         contentUnderline={textUnderline}
         editModeOnMount={editModeOnMount}
-        editable={active}
+        editable={active && !isLocked}
         onBlur={handleBlur}
         onChange={handleTextChange}
         height={height}

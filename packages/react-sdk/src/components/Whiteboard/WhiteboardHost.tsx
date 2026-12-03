@@ -21,6 +21,7 @@ import {
   includesShapeWithText,
   includesTextShape,
   useActiveElements,
+  useIsSelectionLocked,
   useIsWhiteboardLoading,
   usePresentationMode,
   useSlideElementIds,
@@ -86,6 +87,7 @@ const WhiteboardHost = ({
     slideInstance.getFrameElements(),
   );
   const elements = useElementOverrides(activeAndAttachedElementIds);
+  const isSelectionLocked = useIsSelectionLocked(activeElementIds);
   const getElementOverride = useGetElementOverride();
   const { isFrameHasElementMoved, isElementMovedHasFrame } =
     useGetElementAttachFrame();
@@ -181,7 +183,10 @@ const WhiteboardHost = ({
 
           {!readOnly && activeElementIds.length > 0 && (
             <MoveableElement elements={elements}>
-              <ElementBorder elementIds={activeElementIds} />
+              <ElementBorder
+                elementIds={activeElementIds}
+                locked={isSelectionLocked}
+              />
             </MoveableElement>
           )}
 
@@ -190,7 +195,7 @@ const WhiteboardHost = ({
           {!readOnly && activeElementIds.length > 0 && !isInPenMode && (
             <>
               <ElementOutline elementIds={activeElementIds} />
-              {dragSelectStartCoords === undefined && (
+              {dragSelectStartCoords === undefined && !isSelectionLocked && (
                 <ResizeElement
                   elementIds={
                     // To resize a single frame without resizing its attached elements, pass only one active element.
@@ -203,7 +208,7 @@ const WhiteboardHost = ({
             </>
           )}
 
-          {!readOnly && activeElementIds.length === 1 && (
+          {!readOnly && activeElementIds.length === 1 && !isSelectionLocked && (
             <RotateElement elementId={activeElementIds[0]} />
           )}
 

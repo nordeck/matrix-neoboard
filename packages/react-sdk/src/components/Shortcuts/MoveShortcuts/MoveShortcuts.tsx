@@ -22,6 +22,7 @@ import {
   Element,
   findActiveAndAttachedElementIds,
   findConnectingPaths,
+  isAnyElementLocked,
   useWhiteboardSlideInstance,
 } from '../../../state';
 import {
@@ -59,6 +60,12 @@ export function MoveShortcuts() {
         }
       }
       const activeElements = Object.fromEntries(activeElementsEntries);
+
+      // Same rule as isSelectionLocked, using the elements already at hand.
+      // Connected paths follow the move, even if they are locked.
+      if (isAnyElementLocked(activeElements)) {
+        return;
+      }
 
       const { offsetX, offsetY, width, height } =
         calculateBoundingRectForElements(Object.values(activeElements));

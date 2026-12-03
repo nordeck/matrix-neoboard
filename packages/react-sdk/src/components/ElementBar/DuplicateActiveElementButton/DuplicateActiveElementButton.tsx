@@ -26,6 +26,7 @@ import {
   useActiveElements,
   useElements,
   useWhiteboardSlideInstance,
+  withoutLock,
 } from '../../../state';
 import { gridCellSize, whiteboardWidth } from '../../Whiteboard';
 import { ToolbarButton } from '../../common/Toolbar';
@@ -56,8 +57,9 @@ export function duplicate(
     x = boundingRect.offsetX + boundingRect.width + gridCellSize + offsetX;
   }
 
+  // A duplicate is always unlocked
   return {
-    ...element,
+    ...withoutLock(element),
     position: { x, y: element.position.y },
   };
 }

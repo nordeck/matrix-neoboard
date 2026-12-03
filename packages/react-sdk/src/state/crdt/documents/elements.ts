@@ -35,11 +35,14 @@ export const disallowElementIds = ['__proto__', 'constructor'];
 export type ElementBase = {
   type: string;
   position: Point;
+  /** A locked element can't be moved or changed, only unlocked, duplicated or deleted. */
+  locked?: boolean;
 };
 
 const elementBaseSchema = Joi.object<ElementBase, true>({
   type: Joi.string().required(),
   position: pointSchema.required(),
+  locked: Joi.boolean().strict(),
 })
   .unknown()
   .required();

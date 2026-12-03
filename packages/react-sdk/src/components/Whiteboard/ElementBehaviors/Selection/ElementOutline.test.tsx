@@ -42,6 +42,7 @@ describe('<ElementOutline />', () => {
           'slide-0',
           [
             ['element-shape', mockEllipseElement()],
+            ['element-locked', mockEllipseElement({ locked: true })],
             [
               'element-thick',
               mockPolylineElement({
@@ -202,5 +203,20 @@ describe('<ElementOutline />', () => {
         y="0"
       />
     `);
+  });
+
+  it('should render the outline of a locked element in grey', () => {
+    render(
+      <ElementOutline elementIds={['element-shape', 'element-locked']} />,
+      { wrapper: Wrapper },
+    );
+
+    expect(screen.getByTestId('element-element-shape-outline')).toHaveAttribute(
+      'stroke',
+      '#1976d2',
+    );
+    expect(
+      screen.getByTestId('element-element-locked-outline'),
+    ).toHaveAttribute('stroke', '#9e9e9e');
   });
 });

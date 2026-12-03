@@ -14,6 +14,8 @@
  * limitations under the License.
  */
 
+import LockOpenOutlinedIcon from '@mui/icons-material/LockOpenOutlined';
+import LockOutlinedIcon from '@mui/icons-material/LockOutlined';
 import {
   Box,
   ListItemText,
@@ -35,8 +37,12 @@ import {
 } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
+  areAllElementsLocked,
   isPositionClose,
   Point,
+  toggleElementsLock,
+  useElements,
+  useIsSelectionLocked,
   useSlideElementIds,
   useSlideIsLocked,
   useWhiteboardSlideInstance,
@@ -213,12 +219,22 @@ function ContextMenuOptions({
   const menuTitle = t('elementContextMenu.title', 'Element');
   const [open, setOpen] = useState(true);
 
+  // A selection with unlocked elements counts as unlocked, so a click locks all
+  const areAllLocked = areAllElementsLocked(useElements(activeElementIds));
+  // Locked elements can't be reordered
+  const canReorder = !useIsSelectionLocked(activeElementIds);
+
   const canMoveUp =
-    activeElementIds.length === 1 && last(elementIds) !== activeElementIds[0];
-  const canMoveTop = canMoveUp || activeElementIds.length > 1;
+    canReorder &&
+    activeElementIds.length === 1 &&
+    last(elementIds) !== activeElementIds[0];
+  const canMoveTop = canMoveUp || (canReorder && activeElementIds.length > 1);
   const canMoveDown =
-    activeElementIds.length === 1 && first(elementIds) !== activeElementIds[0];
-  const canMoveBottom = canMoveDown || activeElementIds.length > 1;
+    canReorder &&
+    activeElementIds.length === 1 &&
+    first(elementIds) !== activeElementIds[0];
+  const canMoveBottom =
+    canMoveDown || (canReorder && activeElementIds.length > 1);
 
   const handleContextMenu = useCallback((event: MouseEvent<HTMLDivElement>) => {
     event.preventDefault();
@@ -262,6 +278,11 @@ function ContextMenuOptions({
       slideInstance.moveElementDown(activeElementIds[0]);
       handleClose();
     }
+  }, [activeElementIds, handleClose, slideInstance]);
+
+  const handleToggleLock = useCallback(() => {
+    toggleElementsLock(slideInstance, activeElementIds);
+    handleClose();
   }, [activeElementIds, handleClose, slideInstance]);
 
   return (
@@ -329,7 +350,26 @@ function ContextMenuOptions({
           />
         </Typography>
       </MenuItem>
-
+      <MenuItem divider onClick={handleToggleLock}>
+        <ListItemText>
+          <Box
+            component="span"
+            sx={{ display: 'inline-flex', alignItems: 'center', gap: 1 }}
+          >
+            {areAllLocked
+              ? t('elementContextMenu.unlockElement', 'Unlock')
+              : t('elementContextMenu.lockElement', 'Lock')}
+            {areAllLocked ? (
+              <LockOpenOutlinedIcon fontSize="small" />
+            ) : (
+              <LockOutlinedIcon fontSize="small" />
+            )}
+          </Box>
+        </ListItemText>
+        <Typography variant="body2" color="text.secondary">
+          <HotkeysHelp keys={isMacOS() ? 'meta+shift+l' : 'ctrl+shift+l'} />
+        </Typography>
+      </MenuItem>
       <MenuItem onClick={handleDelete}>
         <ListItemText sx={{ color: 'error.main' }}>
           {t('elementContextMenu.deleteElement', 'Delete')}

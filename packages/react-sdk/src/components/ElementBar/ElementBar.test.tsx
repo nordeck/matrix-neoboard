@@ -15,7 +15,7 @@
  */
 
 import { MockedWidgetApi, mockWidgetApi } from '@matrix-widget-toolkit/testing';
-import { render, screen, within } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import axe from 'axe-core';
 import { ComponentType, PropsWithChildren } from 'react';
 
@@ -302,6 +302,104 @@ describe('<ElementBar/>', () => {
         .getElementIds()
         .some((elementId) => elementIds.includes(elementId)),
     ).toBeFalsy();
+  });
+
+  it.each([
+    ['a locked element', ['element-3']],
+    [
+      'a selection with a locked element',
+      ['element-1', 'element-2', 'element-3'],
+    ],
+  ])('should only show duplicate and delete for %s', (_, elementIds) => {
+    activeSlide.updateElement('element-3', { locked: true });
+    activeSlide.setActiveElementIds(elementIds);
+    render(<ElementBar />, { wrapper: Wrapper });
+
+    const toolbar = screen.getByRole('toolbar', { name: 'Element' });
+
+    expect(
+      within(toolbar)
+        .getAllByRole('button')
+        .map((button) => button.getAttribute('aria-label')),
+    ).toEqual([
+      expect.stringMatching(/^Duplicate the active element/),
+      expect.stringMatching(/^Delete element/),
+    ]);
+    expect(within(toolbar).queryByRole('combobox')).not.toBeInTheDocument();
+    expect(within(toolbar).queryByRole('radio')).not.toBeInTheDocument();
+    expect(within(toolbar).queryByRole('checkbox')).not.toBeInTheDocument();
+  });
+
+  it('should only show duplicate and delete for a frame with a locked attached element', () => {
+    activeSlide.updateElement('element-1', { locked: true });
+    // addElement drops relations, so attach afterwards
+    const frameId = activeSlide.addElement(mockFrameElement());
+    activeSlide.updateElement(frameId, { attachedElements: ['element-1'] });
+    activeSlide.setActiveElementIds([frameId, 'element-3']);
+    render(<ElementBar />, { wrapper: Wrapper });
+
+    expect(
+      within(screen.getByRole('toolbar', { name: 'Element' })).getAllByRole(
+        'button',
+      ),
+    ).toHaveLength(2);
+    expect(
+      screen.queryByRole('button', { name: 'Pick a color' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('should show all options for an element connected to a locked line', () => {
+    activeSlide.updateElement('element-1', { connectedPaths: ['element-2'] });
+    activeSlide.updateElement('element-2', {
+      connectedElementStart: 'element-1',
+      locked: true,
+    });
+    activeSlide.setActiveElementIds(['element-1']);
+    render(<ElementBar />, { wrapper: Wrapper });
+
+    expect(
+      screen.getByRole('button', { name: 'Pick a color' }),
+    ).toBeInTheDocument();
+  });
+
+  it('should update when an element attached to a selected frame gets locked', () => {
+    // addElement drops relations, so attach afterwards
+    const frameId = activeSlide.addElement(mockFrameElement());
+    activeSlide.updateElement(frameId, { attachedElements: ['element-1'] });
+    activeSlide.setActiveElementIds([frameId, 'element-3']);
+    render(<ElementBar />, { wrapper: Wrapper });
+
+    expect(
+      screen.getByRole('button', { name: 'Pick a color' }),
+    ).toBeInTheDocument();
+
+    act(() => activeSlide.updateElement('element-1', { locked: true }));
+
+    expect(
+      screen.queryByRole('button', { name: 'Pick a color' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('should show all options again after unlocking', () => {
+    activeSlide.updateElement('element-1', { locked: true });
+    render(<ElementBar />, { wrapper: Wrapper });
+
+    act(() => activeSlide.updateElement('element-1', { locked: false }));
+
+    expect(
+      screen.getByRole('button', { name: 'Pick a color' }),
+    ).toBeInTheDocument();
+  });
+
+  it('should duplicate a locked element as unlocked element', async () => {
+    activeSlide.updateElement('element-1', { locked: true });
+    render(<ElementBar />, { wrapper: Wrapper });
+
+    await userEvent.click(screen.getByRole('button', { name: /Duplicate/ }));
+
+    const elementIds = activeSlide.getElementIds();
+    expect(elementIds).toHaveLength(5);
+    expect(activeSlide.getElement(elementIds[4])?.locked).toBeUndefined();
   });
 
   it('should have no accessibility violations', async () => {

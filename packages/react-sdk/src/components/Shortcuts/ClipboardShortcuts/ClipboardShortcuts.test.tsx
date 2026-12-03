@@ -584,6 +584,24 @@ describe('<CopyAndPasteShortcuts>', () => {
     expect(activeSlide.getElement('element-id-0')).toBeUndefined();
   });
 
+  it('should paste a locked element as unlocked element', () => {
+    render(<ClipboardShortcuts />, { wrapper: Wrapper });
+
+    fireClipboardEvent(
+      'paste',
+      serializeToClipboard({
+        elements: {
+          ['element-id-0']: mockRectangleElement({ locked: true }),
+        },
+      }),
+    );
+
+    const [activeElementId] = activeSlide.getActiveElementIds();
+    expect(activeSlide.getElement(activeElementId)).not.toHaveProperty(
+      'locked',
+    );
+  });
+
   it('should paste element to cursor position', () => {
     const activeSlide = activeWhiteboardInstance.getSlide('slide-0');
     activeSlide.setCursorPosition({ x: 400, y: 200 });

@@ -182,7 +182,9 @@
     "bringToBack": "In den Hintergrund",
     "bringToFront": "In den Vordergrund",
     "deleteElement": "Löschen",
-    "title": "Element"
+    "lockElement": "Sperren",
+    "title": "Element",
+    "unlockElement": "Entsperren"
   },
   "fullscreenModeBar": {
     "fullscreenOff": "Vollbild aus",
@@ -242,6 +244,7 @@
         "cut": "Ausgewählte(s) Element(e) ausschneiden",
         "duplicate": "Ausgewählte(s) Element(e) duplizieren",
         "escape": "Auswahl aufheben",
+        "lock": "Ausgewählte(s) Element(e) sperren oder entsperren",
         "move": "Element(e) auf dem Board verschieben",
         "paste": "Element(e) einfügen",
         "redo": "Wiederherstellen",

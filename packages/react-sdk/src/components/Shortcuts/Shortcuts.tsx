@@ -18,6 +18,7 @@ import { infiniteCanvasMode } from '../Whiteboard';
 import { ClipboardShortcuts } from './ClipboardShortcuts';
 import { DeleteShortcut } from './DeleteShortcut';
 import { DuplicateShortcut } from './DuplicateShortcut';
+import { LockShortcut } from './LockShortcut';
 import { MoveShortcuts } from './MoveShortcuts';
 import { PresentationShortcuts } from './PresentationShortcuts';
 import { ReorderElementsShortcuts } from './ReorderElementShortcuts';
@@ -35,6 +36,7 @@ export function Shortcuts() {
       <ReorderElementsShortcuts />
       <DeleteShortcut />
       <DuplicateShortcut />
+      <LockShortcut />
       <MoveShortcuts />
       <PresentationShortcuts />
       <TextFormattingShortcuts />

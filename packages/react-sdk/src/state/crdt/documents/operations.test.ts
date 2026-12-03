@@ -178,6 +178,23 @@ describe('generateDuplicateSlide', () => {
     ]);
   });
 
+  it('should keep the lock state of the elements', () => {
+    const doc = createWhiteboardDocument();
+
+    const lockedElement = mockEllipseElement({ locked: true });
+    const [addElement] = generateAddElement(slide0, lockedElement);
+    doc.performChange(addElement);
+
+    const [changeFn, slide1] = generateDuplicateSlide(slide0);
+    doc.performChange(changeFn);
+
+    const [newElement] = getNormalizedElementIds(doc.getData(), slide1);
+
+    expect(getElement(doc.getData(), slide1, newElement)?.toJSON()).toEqual(
+      lockedElement,
+    );
+  });
+
   it('should throw if the slide does not exist', () => {
     const doc = createWhiteboardDocument();
 

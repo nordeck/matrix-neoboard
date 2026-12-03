@@ -28,6 +28,7 @@ import {
   Size,
   usePresentationMode,
   useWhiteboardSlideInstance,
+  withoutLock,
 } from '../../../state';
 import { useImageUpload } from '../../ImageUpload';
 import {
@@ -200,18 +201,18 @@ export function ClipboardShortcuts() {
         );
         let pastedElementIds: string[];
         if (Array.isArray(elements)) {
+          // Pasted copies are always unlocked
           const newElements: Element[] = elementsArray.map((element) =>
-            modifyElementPosition(element, positionClamp, offsetX, offsetY),
+            withoutLock(
+              modifyElementPosition(element, positionClamp, offsetX, offsetY),
+            ),
           );
           pastedElementIds = slideInstance.addElements(newElements);
         } else {
           const newElements: Elements = {};
           for (const [elementId, element] of Object.entries(elements)) {
-            let newElement = modifyElementPosition(
-              element,
-              positionClamp,
-              offsetX,
-              offsetY,
+            let newElement = withoutLock(
+              modifyElementPosition(element, positionClamp, offsetX, offsetY),
             );
 
             /**

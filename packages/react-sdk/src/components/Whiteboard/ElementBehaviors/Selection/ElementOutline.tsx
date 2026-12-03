@@ -60,7 +60,12 @@ export function ElementOutline({ elementIds }: ElementOutlineProps) {
             data-testid={`element-${elementIds[index]}-outline`}
             fill="transparent"
             height={height}
-            stroke={theme.palette.primary.main}
+            stroke={
+              // Locked elements are outlined in grey
+              element.locked
+                ? theme.palette.grey[500]
+                : theme.palette.primary.main
+            }
             strokeWidth={1}
             width={width}
             transform={transform}

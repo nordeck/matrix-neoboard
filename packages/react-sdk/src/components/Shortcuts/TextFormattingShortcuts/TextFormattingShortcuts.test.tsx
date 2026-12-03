@@ -125,4 +125,19 @@ describe('<TextFormattingShortcuts />', () => {
       );
     },
   );
+
+  it.each([['{Control>}b'], ['{Meta>}b'], ['{Control>}i'], ['{Meta>}i']])(
+    'should ignore %s if a selected element is locked',
+    async (shortcut) => {
+      slide.updateElement('rectangle', { locked: true });
+
+      render(<TextFormattingShortcuts />, { wrapper: Wrapper });
+
+      await userEvent.keyboard(shortcut);
+
+      expect(slide.getElement('rectangle')).toEqual(
+        expect.objectContaining({ textBold: false, textItalic: false }),
+      );
+    },
+  );
 });

@@ -31,6 +31,7 @@ import {
   calculateBoundingRectForElements,
   Elements,
   findConnectingPaths,
+  isAnyElementLocked,
   PathElement,
   Point,
   usePresentationMode,
@@ -186,6 +187,12 @@ export function MoveableElement({
           boundingRectOfSelectedElements.height === 0 &&
           boundingRectOfSelectedElements.width === 0
         ) {
+          return;
+        }
+
+        // Same rule as isSelectionLocked, using the elements already at hand.
+        // Connected paths follow the move, even if they are locked.
+        if (isAnyElementLocked(elements)) {
           return;
         }
 

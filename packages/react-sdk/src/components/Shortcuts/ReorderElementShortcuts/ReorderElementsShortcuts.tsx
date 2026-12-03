@@ -20,6 +20,7 @@ import { useCallback } from 'react';
 import { useHotkeys } from 'react-hotkeys-hook';
 import {
   useActiveElements,
+  useIsSelectionLocked,
   useSlideElementIds,
   useWhiteboardSlideInstance,
 } from '../../../state';
@@ -30,10 +31,17 @@ export function ReorderElementsShortcuts() {
   const slideInstance = useWhiteboardSlideInstance();
   const elementIds = useSlideElementIds();
 
+  // Locked elements can't be reordered
+  const isSelectionLocked = useIsSelectionLocked(activeElementIds);
+  const canReorder = activeElementIds.length > 0 && !isSelectionLocked;
   const canMoveUp =
-    activeElementIds.length === 1 && last(elementIds) !== activeElementIds[0];
+    canReorder &&
+    activeElementIds.length === 1 &&
+    last(elementIds) !== activeElementIds[0];
   const canMoveDown =
-    activeElementIds.length === 1 && first(elementIds) !== activeElementIds[0];
+    canReorder &&
+    activeElementIds.length === 1 &&
+    first(elementIds) !== activeElementIds[0];
 
   const handleClickBringForward = useCallback(() => {
     if (canMoveUp) {
@@ -48,16 +56,16 @@ export function ReorderElementsShortcuts() {
   }, [activeElementIds, canMoveDown, slideInstance]);
 
   const handleClickBringToFront = useCallback(() => {
-    if (activeElementIds.length > 0) {
+    if (canReorder) {
       slideInstance.moveElementsToTop(activeElementIds);
     }
-  }, [activeElementIds, slideInstance]);
+  }, [activeElementIds, canReorder, slideInstance]);
 
   const handleClickBringToBack = useCallback(() => {
-    if (activeElementIds.length > 0) {
+    if (canReorder) {
       slideInstance.moveElementsToBottom(activeElementIds);
     }
-  }, [activeElementIds, slideInstance]);
+  }, [activeElementIds, canReorder, slideInstance]);
 
   useHotkeys(
     ['ctrl+arrowup', 'meta+arrowup'],

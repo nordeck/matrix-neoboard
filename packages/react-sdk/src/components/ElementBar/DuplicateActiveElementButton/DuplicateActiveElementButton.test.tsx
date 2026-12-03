@@ -88,6 +88,24 @@ describe('duplicate', () => {
     });
   });
 
+  it('should duplicate a locked element as unlocked element', () => {
+    const element: Element = {
+      type: 'shape',
+      kind: 'rectangle',
+      position: { x: 10, y: 20 },
+      width: 80,
+      height: 70,
+      fillColor: '#000',
+      textFontFamily: 'Inter',
+      text: '',
+      locked: true,
+    };
+
+    expect(
+      duplicate(element, 40, calculateBoundingRectForElements([element])),
+    ).not.toHaveProperty('locked');
+  });
+
   it('should duplicate multiple elements', () => {
     const element0: Element = {
       type: 'path',

@@ -429,8 +429,74 @@ describe('<ElementContextMenu/>', () => {
       within(menu).getByRole('menuitem', { name: 'Bring to back ⌘⇧↓' }),
     ).toBeInTheDocument();
     expect(
+      within(menu).getByRole('menuitem', { name: 'Lock ⌘⇧L' }),
+    ).toBeInTheDocument();
+    expect(
       within(menu).getByRole('menuitem', { name: 'Delete ⌫' }),
     ).toBeInTheDocument();
+  });
+
+  async function openContextMenu(activeElementIds: string[]) {
+    activeSlide.setActiveElementIds(activeElementIds);
+
+    render(
+      <ElementContextMenu
+        elementId={activeElementIds[0]}
+        activeElementIds={activeSlide.getActiveElementIds()}
+      />,
+      { wrapper: Wrapper },
+    );
+
+    await userEvent.pointer({
+      keys: '[MouseRight]',
+      target: screen.getByTestId('element-context-menu-container'),
+    });
+
+    return screen.getByRole('menu', { name: 'Element' });
+  }
+
+  it.each([
+    ['Lock', 'no element is locked', [], true],
+    ['Lock', 'only some elements are locked', ['element-1'], true],
+    ['Unlock', 'all elements are locked', ['element-1', 'element-2'], false],
+  ])(
+    'should show %s if %s and toggle the lock state of all elements',
+    async (label, _description, lockedElementIds, expectedLocked) => {
+      activeSlide.updateElements(
+        lockedElementIds.map((elementId) => ({
+          elementId,
+          patch: { locked: true },
+        })),
+      );
+
+      const menu = await openContextMenu(['element-1', 'element-2']);
+
+      await userEvent.click(
+        within(menu).getByRole('menuitem', { name: `${label} Ctrl+Shift+L` }),
+      );
+
+      expect(activeSlide.getElement('element-1')?.locked).toBe(expectedLocked);
+      expect(activeSlide.getElement('element-2')?.locked).toBe(expectedLocked);
+    },
+  );
+
+  it.each([
+    ['a locked element', ['element-1']],
+    ['a selection with a locked element', ['element-1', 'element-2']],
+  ])('should disable reordering for %s', async (_, elementIds) => {
+    activeSlide.updateElement('element-1', { locked: true });
+
+    const menu = await openContextMenu(elementIds);
+
+    within(menu)
+      .getAllByRole('menuitem', { name: /^Bring/ })
+      .forEach((item) => expect(item).toHaveAttribute('aria-disabled', 'true'));
+    expect(
+      within(menu).getByRole('menuitem', { name: /Lock/i }),
+    ).not.toHaveAttribute('aria-disabled');
+    expect(
+      within(menu).getByRole('menuitem', { name: /Delete/ }),
+    ).not.toHaveAttribute('aria-disabled');
   });
 
   it('should move element forward', async () => {

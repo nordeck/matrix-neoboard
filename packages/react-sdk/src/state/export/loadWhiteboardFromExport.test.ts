@@ -232,6 +232,40 @@ describe('generateLoadWhiteboardFromExport', () => {
     });
   });
 
+  it('should load the lock status of elements', () => {
+    const exportDocument: WhiteboardDocumentExport = {
+      version: 'net.nordeck.whiteboard@v1',
+      whiteboard: {
+        slides: [
+          {
+            elements: [
+              mockEllipseElement({ locked: true }),
+              mockEllipseElement({ locked: false }),
+            ],
+          },
+        ],
+      },
+    };
+
+    const document = createWhiteboardDocument();
+
+    const importWhiteboard = generateLoadWhiteboardFromExport(
+      exportDocument,
+      '@user-id:example.com',
+    );
+    document.performChange(importWhiteboard);
+
+    const doc = document.getData();
+
+    const [slide0] = getNormalizedSlideIds(doc);
+    const [element0, element1] = getNormalizedElementIds(doc, slide0);
+
+    expect(doc.toJSON().slides[slide0].elements).toEqual({
+      [element0]: mockEllipseElement({ locked: true }),
+      [element1]: mockEllipseElement({ locked: false }),
+    });
+  });
+
   it('should insert the slides at the desired slide index', () => {
     const exportDocument: WhiteboardDocumentExport = {
       version: 'net.nordeck.whiteboard@v1',

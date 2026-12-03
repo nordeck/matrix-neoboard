@@ -16,6 +16,14 @@
 
 export * from './crdt';
 export * from './export';
+export {
+  areAllElementsLocked,
+  isAnyElementLocked,
+  isSelectionLocked,
+  toggleElementsLock,
+  useIsSelectionLocked,
+  withoutLock,
+} from './lock';
 export { defaultStrokeWidth } from './pathConstants';
 export { isInfiniteCanvasPresentationEdit } from './types';
 export type {

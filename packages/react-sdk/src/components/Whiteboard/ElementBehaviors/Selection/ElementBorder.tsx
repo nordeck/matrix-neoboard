@@ -28,12 +28,13 @@ function SelectionAnchor({
   x,
   y,
   borderWidth,
+  color,
 }: {
   x: number;
   y: number;
   borderWidth: number;
+  color: string;
 }) {
-  const theme = useTheme();
   const { scale } = useSvgScaleContext();
   const selectionAnchorFill = 'white';
   const selectionAnchorCornerRadius = 3 / scale;
@@ -46,7 +47,7 @@ function SelectionAnchor({
       fill={selectionAnchorFill}
       width={selectionAnchorSize}
       height={selectionAnchorSize}
-      stroke={theme.palette.primary.main}
+      stroke={color}
       strokeWidth={borderWidth}
       rx={selectionAnchorCornerRadius}
       ry={selectionAnchorCornerRadius}
@@ -57,10 +58,19 @@ function SelectionAnchor({
 export type ElementBorderProps = {
   elementIds: string[];
   padding?: number;
+  /** If true, the border is grey to show that the selection is locked. */
+  locked?: boolean;
 };
 
-export function ElementBorder({ elementIds, padding = 1 }: ElementBorderProps) {
+export function ElementBorder({
+  elementIds,
+  padding = 1,
+  locked = false,
+}: ElementBorderProps) {
   const theme = useTheme();
+  const borderColor = locked
+    ? theme.palette.grey[500]
+    : theme.palette.primary.main;
   const { activeTool } = useLayoutState();
   const isInSelectionMode = activeTool === 'select';
   const { scale } = useSvgScaleContext();
@@ -102,7 +112,7 @@ export function ElementBorder({ elementIds, padding = 1 }: ElementBorderProps) {
           <line
             data-testid={`${elementIds[0]}-border-top`}
             fill="none"
-            stroke={theme.palette.primary.main}
+            stroke={borderColor}
             strokeWidth={selectionBorderWidth}
             x1={selectionX}
             x2={selectionX + selectionWidth}
@@ -112,7 +122,7 @@ export function ElementBorder({ elementIds, padding = 1 }: ElementBorderProps) {
           <line
             data-testid={`${elementIds[0]}-border-right`}
             fill="none"
-            stroke={theme.palette.primary.main}
+            stroke={borderColor}
             strokeWidth={selectionBorderWidth}
             x1={selectionX + selectionWidth}
             x2={selectionX + selectionWidth}
@@ -122,7 +132,7 @@ export function ElementBorder({ elementIds, padding = 1 }: ElementBorderProps) {
           <line
             data-testid={`${elementIds[0]}-border-bottom`}
             fill="none"
-            stroke={theme.palette.primary.main}
+            stroke={borderColor}
             strokeWidth={selectionBorderWidth}
             x1={selectionX + selectionWidth}
             x2={selectionX}
@@ -132,7 +142,7 @@ export function ElementBorder({ elementIds, padding = 1 }: ElementBorderProps) {
           <line
             data-testid={`${elementIds[0]}-border-left`}
             fill="none"
-            stroke={theme.palette.primary.main}
+            stroke={borderColor}
             strokeWidth={selectionBorderWidth}
             x1={selectionX}
             x2={selectionX}
@@ -148,11 +158,13 @@ export function ElementBorder({ elementIds, padding = 1 }: ElementBorderProps) {
             x={lineRenderProperties.points.start.x}
             y={lineRenderProperties.points.start.y}
             borderWidth={selectionBorderWidth}
+            color={borderColor}
           />
           <SelectionAnchor
             x={lineRenderProperties.points.end.x}
             y={lineRenderProperties.points.end.y}
             borderWidth={selectionBorderWidth}
+            color={borderColor}
           />
         </>
       ) : (
@@ -164,21 +176,25 @@ export function ElementBorder({ elementIds, padding = 1 }: ElementBorderProps) {
             x={selectionX}
             y={selectionY}
             borderWidth={selectionBorderWidth}
+            color={borderColor}
           />
           <SelectionAnchor
             x={selectionX + selectionWidth}
             y={selectionY}
             borderWidth={selectionBorderWidth}
+            color={borderColor}
           />
           <SelectionAnchor
             x={selectionX + selectionWidth}
             y={selectionY + selectionHeight}
             borderWidth={selectionBorderWidth}
+            color={borderColor}
           />
           <SelectionAnchor
             x={selectionX}
             y={selectionY + selectionHeight}
             borderWidth={selectionBorderWidth}
+            color={borderColor}
           />
         </g>
       )}

@@ -224,6 +224,23 @@ describe('<DragSelect/>', () => {
     expect(activeSlide.getActiveElementIds()).not.toContain('frame-0');
   });
 
+  it('should not select locked elements', () => {
+    activeSlide.updateElement('element-0', { locked: true });
+    render(<DragSelect />, { wrapper: Wrapper });
+
+    // Select an area with element-0 and element-1 inside
+    act(() => {
+      setDragSelectStartCoords({ x: 0, y: 0 });
+    });
+    vi.mocked(svgUtils.calculateSvgCoords).mockReturnValue({ x: 70, y: 70 });
+    fireEvent.pointerMove(screen.getByTestId('drag-select-layer'), {
+      clientX: 70,
+      clientY: 70,
+    });
+
+    expect(activeSlide.getActiveElementIds()).toEqual(['element-1']);
+  });
+
   it('should select an element attached to active frame in infinite canvas mode in the presentation mode if edit mode is enabled', () => {
     vi.mocked(getEnvironment).mockImplementation((name, defaultValue) =>
       name === 'REACT_APP_INFINITE_CANVAS' ? 'true' : defaultValue,

@@ -199,6 +199,85 @@ describe('<WhiteboardHost/>', () => {
     expect(screen.getByTestId('resize-element')).toBeInTheDocument();
   });
 
+  it('should not show the resize and rotate handles if a locked element is selected', () => {
+    activeSlide.updateElement('element-0', { locked: true });
+    activeSlide.setActiveElementIds(['element-0']);
+    render(<WhiteboardHost />, { wrapper: Wrapper });
+
+    expect(screen.getByTestId('element-bar-wrapper')).toBeInTheDocument();
+    expect(screen.queryByTestId('resize-element')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('rotate-element')).not.toBeInTheDocument();
+    expect(screen.getByTestId('element-0-border-top')).toHaveAttribute(
+      'stroke',
+      '#9e9e9e',
+    );
+  });
+
+  function dragElement0() {
+    const element = screen.getByTestId('element-0-border-top');
+    fireEvent.mouseDown(element, { clientX: 10, clientY: 10, buttons: 1 });
+    fireEvent.mouseMove(element, { clientX: 60, clientY: 60, buttons: 1 });
+    fireEvent.mouseUp(element);
+  }
+
+  it('should move a selected element by drag', () => {
+    activeSlide.setActiveElementIds(['element-0']);
+    render(<WhiteboardHost />, { wrapper: Wrapper });
+    const oldPosition = activeSlide.getElement('element-0')?.position;
+
+    dragElement0();
+
+    expect(activeSlide.getElement('element-0')?.position).not.toEqual(
+      oldPosition,
+    );
+  });
+
+  it('should not move a locked element by drag', () => {
+    activeSlide.updateElement('element-0', { locked: true });
+    activeSlide.setActiveElementIds(['element-0']);
+    render(<WhiteboardHost />, { wrapper: Wrapper });
+    const oldPosition = activeSlide.getElement('element-0')?.position;
+
+    dragElement0();
+
+    expect(activeSlide.getElement('element-0')?.position).toEqual(oldPosition);
+  });
+
+  it('should move an element connected to a locked line and let the line follow', () => {
+    // addElement drops relations, so connect afterwards
+    const lineId = activeSlide.addElement(mockLineElement({ locked: true }));
+    activeSlide.updateElement(lineId, { connectedElementStart: 'element-0' });
+    activeSlide.updateElement('element-0', { connectedPaths: [lineId] });
+    activeSlide.setActiveElementIds(['element-0']);
+    render(<WhiteboardHost />, { wrapper: Wrapper });
+    const oldPosition = activeSlide.getElement('element-0')?.position;
+    const oldLine = activeSlide.getElement(lineId);
+
+    expect(screen.getByTestId('resize-element')).toBeInTheDocument();
+
+    dragElement0();
+
+    expect(activeSlide.getElement('element-0')?.position).not.toEqual(
+      oldPosition,
+    );
+    // The locked line stays connected and follows the shape
+    const newLine = activeSlide.getElement(lineId);
+    expect(newLine).not.toEqual(oldLine);
+    expect(newLine).toMatchObject({
+      connectedElementStart: 'element-0',
+      locked: true,
+    });
+  });
+
+  it('should not resize a frame with a locked attached element', () => {
+    activeSlide.updateElement('element-0', { locked: true });
+    activeSlide.updateElement('frame-0', { attachedElements: ['element-0'] });
+    activeSlide.setActiveElementIds(['frame-0']);
+    render(<WhiteboardHost />, { wrapper: Wrapper });
+
+    expect(screen.queryByTestId('resize-element')).not.toBeInTheDocument();
+  });
+
   it('should resize element', () => {
     activeSlide.setActiveElementIds(['element-0']);
     render(<WhiteboardHost />, { wrapper: Wrapper });

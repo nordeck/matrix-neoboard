@@ -492,6 +492,44 @@ describe('convertWhiteboardToExportFormat', () => {
     });
   });
 
+  it('should include the lock status of elements', async () => {
+    const document = createWhiteboardDocument();
+
+    document.performChange((doc) => {
+      const [addElement0] = generateAddElement(
+        slide0,
+        mockEllipseElement({ locked: true }),
+      );
+      addElement0(doc);
+
+      const [addElement1] = generateAddElement(
+        slide0,
+        mockEllipseElement({ locked: false }),
+      );
+      addElement1(doc);
+    });
+
+    expect(
+      await exportWhiteboard(
+        WhiteboardDocumentVersion.v0,
+        document.getData(),
+        mockWidgetApi(),
+      ),
+    ).toEqual({
+      version: 'net.nordeck.whiteboard@v1',
+      whiteboard: {
+        slides: [
+          {
+            elements: [
+              mockEllipseElement({ locked: true }),
+              mockEllipseElement({ locked: false }),
+            ],
+          },
+        ],
+      },
+    });
+  });
+
   it('should export whiteboard document v1 version', async () => {
     const document = createWhiteboardDocument(WhiteboardDocumentVersion.v1);
 
