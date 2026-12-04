@@ -82,10 +82,7 @@ export function GuidedTour({ disabled }: GuidedTourProps) {
       target: '[data-guided-tour-target="settings"]',
       title: t('guidedTour.settings.title', 'Settings'),
       content: (
-        <Trans
-          i18nKey="guidedTour.settings.content"
-          ns="neoboard"
-        >
+        <Trans i18nKey="guidedTour.settings.content" ns="neoboard">
           <p>
             Using the settings, you can export your board data and import it
             again (e.g. in another room) or save it as a backup. You can also
@@ -116,10 +113,7 @@ export function GuidedTour({ disabled }: GuidedTourProps) {
       target: '[data-guided-tour-target="collaborationbar"]',
       title: t('guidedTour.collaborationBar.title', 'Collaboration'),
       content: (
-        <Trans
-          i18nKey="guidedTour.collaborationBar.content"
-          ns="neoboard"
-        >
+        <Trans i18nKey="guidedTour.collaborationBar.content" ns="neoboard">
           <p>
             To see who is currently active on the board, just look here. You
             will see all participants who are currently online or have been
