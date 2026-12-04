@@ -197,11 +197,11 @@
     },
     "complete": "Abschließen",
     "helpCenter": {
-      "content": "<p>Der Hilfebereich bietet dir einen schnellen Zugriff auf das Benutzerhandbuch und eine Übersicht aller Tastaturbefehle. Außerdem kannst du dort auch jederzeit diese Tour neu starten, um nochmal in Ruhe alles zu erkunden.</p><p>Viel Spaß, kreative Ideen und viel Erfolg mit dem {{productName}}!</p>",
+      "content": "<p>Der Hilfebereich bietet dir einen schnellen Zugriff auf das Benutzerhandbuch und eine Übersicht aller Tastaturbefehle. Außerdem kannst du dort auch jederzeit diese Tour neu starten, um nochmal in Ruhe alles zu erkunden.</p><p>Viel Spaß, kreative Ideen und viel Erfolg mit {{productName}}!</p>",
       "title": "Hilfebereich"
     },
     "introduction": {
-      "content": "<p>Herzlich willkommen auf dem {{productName}}. In dieser Einführung erhältst du Tipps zur Verwendung des {{productName}}s, damit du im Handumdrehen mit der Gestaltung beginnen kannst. Los geht's!</p>",
+      "content": "<p>Herzlich willkommen bei {{productName}}. In dieser Einführung erhältst du Tipps zur Verwendung des {{productName}}s, damit du im Handumdrehen mit der Gestaltung beginnen kannst. Los geht's!</p>",
       "title": "Willkommen"
     },
     "next": "Weiter",
