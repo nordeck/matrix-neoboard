@@ -117,12 +117,15 @@ function FrameDragSelect({
 
   const handlePointerDownCapture = useCallback(
     (event: PointerEvent) => {
+      // should not start the drag select from a previous gesture whose pointer up was missed
       dragSelectStartPositionRef.current = undefined;
 
       if (!event.isPrimary) return;
 
+      // should not block a finger from panning right after drag select
       isPenOnUnselectedFrameRef.current = false;
 
+      // should not start the drag select if another tool than select is active or on touch
       if (
         !isInSelectionMode ||
         event.pointerType === 'touch' ||
@@ -150,12 +153,8 @@ function FrameDragSelect({
 
       if (!startPosition) return;
 
-      // Only the mouse or pen tip starts a drag select.
-      if (
-        event.pointerType === 'touch' ||
-        event.buttons !== 1 ||
-        !event.isPrimary
-      ) {
+      // should not start the drag select once a move without the left button cancelled it
+      if (event.buttons !== 1) {
         dragSelectStartPositionRef.current = undefined;
         return;
       }
@@ -167,6 +166,7 @@ function FrameDragSelect({
         return;
       }
 
+      // should start the drag select only once per gesture
       dragSelectStartPositionRef.current = undefined;
 
       setDragSelectStartCoords(calculateSvgCoords(startPosition));
