@@ -243,6 +243,7 @@
         "duplicate": "Ausgewählte(s) Element(e) duplizieren",
         "escape": "Auswahl aufheben",
         "move": "Element(e) auf dem Board verschieben",
+        "moveFast": "Element(e) in größeren Schritten verschieben",
         "paste": "Element(e) einfügen",
         "redo": "Wiederherstellen",
         "reorder": {
