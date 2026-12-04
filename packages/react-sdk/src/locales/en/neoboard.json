@@ -243,6 +243,7 @@
         "duplicate": "Duplicate selected element(s)",
         "escape": "Unselect",
         "move": "Move element(s) on the board",
+        "moveFast": "Move element(s) in larger steps",
         "paste": "Paste element(s)",
         "redo": "Redo",
         "reorder": {

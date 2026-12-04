@@ -115,4 +115,16 @@ export const SHORTCUTS: ShortcutItem[] = [
     ),
     keys: ['arrowup', 'arrowdown', 'arrowleft', 'arrowright'],
   },
+  {
+    ...t(
+      'helpCenter.shortcuts.elementOperations.moveFast',
+      'Move element(s) in larger steps',
+    ),
+    keys: [
+      'shift+arrowup',
+      'shift+arrowdown',
+      'shift+arrowleft',
+      'shift+arrowright',
+    ],
+  },
 ];

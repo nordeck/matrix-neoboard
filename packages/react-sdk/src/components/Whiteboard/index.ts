@@ -15,9 +15,9 @@
  */
 
 export {
-  moveShiftMultiplier,
   gridCellSize,
   infiniteCanvasMode,
+  moveShiftMultiplier,
   moveStepSize,
   whiteboardHeight,
   whiteboardWidth,
