@@ -15,10 +15,10 @@
  */
 
 export {
-  MoveShiftMultiplier,
   gridCellSize,
   infiniteCanvasMode,
   matrixRtcMode,
+  moveShiftMultiplier,
   moveStepSize,
   whiteboardHeight,
   whiteboardWidth,

@@ -31,7 +31,7 @@ import {
   WhiteboardInstance,
   WhiteboardManager,
 } from '../../../state';
-import { MoveShiftMultiplier, moveStepSize } from '../../Whiteboard';
+import { moveShiftMultiplier, moveStepSize } from '../../Whiteboard';
 import { WhiteboardHotkeysProvider } from '../../WhiteboardHotkeysProvider';
 import { MoveShortcuts } from './MoveShortcuts';
 
@@ -145,7 +145,7 @@ describe('<MoveShortcuts>', () => {
 
     expect(activeSlide.getElement('element-0')?.position).toEqual({
       x: 100,
-      y: 100 + moveStepSize * MoveShiftMultiplier,
+      y: 100 + moveStepSize * moveShiftMultiplier,
     });
   });
 
@@ -236,7 +236,7 @@ describe('<MoveShortcuts>', () => {
 
   it('should clamp Shift+ArrowRight at the right canvas edge', async () => {
     // element width=50 at x=1866 → right edge=1916 (within 1920 canvas)
-    // Shift+ArrowRight wants dx=+5 (SHIFT_STEP) → right edge would be 1921 → clamped to x=1870 (right edge=1920)
+    // Shift+ArrowRight wants dx=+5 (moveStepSize * moveShiftMultiplier) → right edge would be 1921 → clamped to x=1870 (right edge=1920)
     const { whiteboardManager: wm } = mockWhiteboardManager({
       slides: [
         [
