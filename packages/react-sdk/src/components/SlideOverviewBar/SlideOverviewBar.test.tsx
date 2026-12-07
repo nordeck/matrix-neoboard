@@ -496,6 +496,34 @@ describe('<SideOverviewBar/>', () => {
     expect(whiteboardInstance.getActiveFrameElementId()).toBeUndefined();
   });
 
+  it('should make the first frame focusable if no frame is active', async () => {
+    vi.mocked(getEnvironment).mockImplementation((name, defaultValue) =>
+      name === 'REACT_APP_INFINITE_CANVAS' ? 'true' : defaultValue,
+    );
+
+    render(<SlideOverviewBar />, { wrapper: Wrapper });
+
+    const tabList = await screen.findByRole('tablist', { name: 'Frames' });
+    const tabs = within(tabList).getAllByRole('tab');
+
+    // No frame is active: only the first frame is in the tab order
+    expect(tabs[0]).toHaveAttribute('tabindex', '0');
+    expect(tabs[1]).toHaveAttribute('tabindex', '-1');
+    expect(tabs[2]).toHaveAttribute('tabindex', '-1');
+
+    // A frame is active: only the active frame is in the tab order
+    await userEvent.click(tabs[1]);
+    expect(tabs[0]).toHaveAttribute('tabindex', '-1');
+    expect(tabs[1]).toHaveAttribute('tabindex', '0');
+    expect(tabs[2]).toHaveAttribute('tabindex', '-1');
+
+    // The frame is deactivated again: the first frame is in the tab order
+    await userEvent.click(tabs[1]);
+    expect(tabs[0]).toHaveAttribute('tabindex', '0');
+    expect(tabs[1]).toHaveAttribute('tabindex', '-1');
+    expect(tabs[2]).toHaveAttribute('tabindex', '-1');
+  });
+
   it.each(['[Space]', '{Enter}'])(
     'should activate and deactivate the frame via keyboard with %s',
     async (key) => {
