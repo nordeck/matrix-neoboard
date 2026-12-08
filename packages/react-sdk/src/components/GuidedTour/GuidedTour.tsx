@@ -151,12 +151,10 @@ export function GuidedTour({ disabled }: GuidedTourProps) {
       target: '[data-guided-tour-target="header"]',
       title: t('guidedTour.header.title', 'Board & sharing'),
       content: (
-        <Trans i18nKey="guidedTour.header.content" ns="neoboard">
+        <Trans i18nKey="guidedTour.headerMenu.content" ns="neoboard">
           <p>
-            In the top bar, you can rename your board by clicking its name, if
-            you have the permission to do so. On the right, you can invite
-            people to your board, accept invitations to other boards and open
-            your account settings.
+            Here you can invite people to your board, accept invitations to
+            other boards and open your account settings.
           </p>
         </Trans>
       ),
@@ -225,8 +223,11 @@ export function GuidedTour({ disabled }: GuidedTourProps) {
   }
 
   if (!embedded) {
+    // the header is only rendered by the standalone app
     guidedTourSteps = guidedTourSteps.filter(
-      (step) => step.target !== '[data-guided-tour-target="header"]',
+      (step) =>
+        step.target !== '[data-guided-tour-target="header-title"]' &&
+        step.target !== '[data-guided-tour-target="header-menu"]',
     );
   }
 

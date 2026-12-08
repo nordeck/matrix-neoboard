@@ -200,9 +200,13 @@
       "content": "<p>Hier links kannst du deine Rahmenübersicht anzeigen lassen. Rahmen sind die Elemente, die Inhalte zusammenhalten und deine Präsentation gliedern.</p>",
       "title": "Rahmenübersicht"
     },
-    "header": {
-      "content": "<p>In der oberen Leiste kannst du dein Board umbenennen, indem du auf den Namen klickst, sofern du die Berechtigung dazu hast. Rechts kannst du andere Personen zu deinem Board einladen, Einladungen zu anderen Boards annehmen und deine Accounteinstellungen öffnen.</p>",
-      "title": "Board & Teilen"
+    "headerMenu": {
+      "content": "<p>Hier kannst du andere Personen zu deinem Board einladen, Einladungen zu anderen Boards annehmen und deine Accounteinstellungen öffnen.</p>",
+      "title": "Konto & Teilen"
+    },
+    "headerTitle": {
+      "content": "<p>Du kannst dein Board umbenennen, indem du auf den Namen klickst, sofern du die Berechtigung dazu hast.</p>",
+      "title": "Board-Name"
     },
     "helpCenter": {
       "content": "<p>Der Hilfebereich bietet dir einen schnellen Zugriff auf das Benutzerhandbuch und eine Übersicht aller Tastaturbefehle. Außerdem kannst du dort auch jederzeit diese Tour neu starten, um nochmal in Ruhe alles zu erkunden.</p><p>Bereit? Viel Spaß!</p>",
