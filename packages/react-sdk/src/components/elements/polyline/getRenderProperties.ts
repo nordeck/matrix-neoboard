@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-import { PathElement, Point } from '../../../state';
+import { defaultStrokeWidth, Point, PolylinePathElement } from '../../../state';
 import { ElementRenderProperties } from '../../Whiteboard';
 
 type PolylineRenderProperties = {
@@ -22,11 +22,11 @@ type PolylineRenderProperties = {
 };
 
 export function getRenderProperties(
-  element: PathElement,
+  element: PolylinePathElement,
 ): ElementRenderProperties & PolylineRenderProperties {
   return {
     strokeColor: element.strokeColor,
-    strokeWidth: 4,
+    strokeWidth: element.strokeWidth ?? defaultStrokeWidth,
 
     points: element.points.map(({ x, y }) => ({
       x: element.position.x + x,

@@ -162,9 +162,7 @@ describe('<WhiteboardHost/>', () => {
     activeSlide.setActiveElementIds(['element-0']);
     render(<WhiteboardHost />, { wrapper: Wrapper });
 
-    expect(
-      screen.getByRole('button', { name: 'Delete element' }),
-    ).toBeInTheDocument();
+    expect(screen.getByTestId('element-bar-wrapper')).toBeInTheDocument();
   });
 
   it('should not show the element bar if an element is selected and the drag selection start coordinates are set', () => {
@@ -609,10 +607,10 @@ describe('<WhiteboardHost/>', () => {
     });
   });
 
-  it('should use polyline tool to add polyline with mouse', async () => {
+  it('should use pen tool to add curve with mouse', async () => {
     render(<WhiteboardHost />, { wrapper: Wrapper });
 
-    act(() => setActiveTool('polyline'));
+    act(() => setActiveTool('pen'));
 
     const draftHandler = screen.getByTestId('draft-pointer-handler');
 
@@ -644,7 +642,7 @@ describe('<WhiteboardHost/>', () => {
 
     expect(element).toEqual({
       type: 'path',
-      kind: 'polyline',
+      kind: 'curve',
       points: [
         {
           x: 0,
@@ -652,10 +650,6 @@ describe('<WhiteboardHost/>', () => {
         },
         {
           x: 20,
-          y: 20,
-        },
-        {
-          x: 0,
           y: 40,
         },
       ],
@@ -664,13 +658,16 @@ describe('<WhiteboardHost/>', () => {
         y: 100,
       },
       strokeColor: '#9e9e9e',
+      strokeWidth: 4,
+      svgPathD:
+        'M0,0c6.66667,6.66667 20,10.57191 20,20c0,9.42809 -13.33333,13.33333 -20,20',
     });
   });
 
-  it('should use polyline tool to add polyline with touch', async () => {
+  it('should use pen tool to add curve with touch', async () => {
     render(<WhiteboardHost />, { wrapper: Wrapper });
 
-    act(() => setActiveTool('polyline'));
+    act(() => setActiveTool('pen'));
 
     const draftHandler = screen.getByTestId('draft-pointer-handler');
 
@@ -700,7 +697,7 @@ describe('<WhiteboardHost/>', () => {
 
     expect(line).toEqual({
       type: 'path',
-      kind: 'polyline',
+      kind: 'curve',
       points: [
         {
           x: 0,
@@ -708,10 +705,6 @@ describe('<WhiteboardHost/>', () => {
         },
         {
           x: 20,
-          y: 20,
-        },
-        {
-          x: 0,
           y: 40,
         },
       ],
@@ -720,6 +713,9 @@ describe('<WhiteboardHost/>', () => {
         y: 100,
       },
       strokeColor: '#9e9e9e',
+      strokeWidth: 4,
+      svgPathD:
+        'M0,0c6.66667,6.66667 20,10.57191 20,20c0,9.42809 -13.33333,13.33333 -20,20',
     });
   });
 
@@ -813,6 +809,10 @@ describe('<WhiteboardHost/>', () => {
   });
 
   it('should select element with left button in the presentation mode if edit mode is enabled', async () => {
+    vi.mocked(getEnvironment).mockImplementation((name, defaultValue) =>
+      name === 'REACT_APP_INFINITE_CANVAS' ? 'false' : defaultValue,
+    );
+
     setPresentationMode(true, true);
 
     render(<WhiteboardHost />, { wrapper: Wrapper });
@@ -1616,5 +1616,32 @@ describe('<WhiteboardHost/>', () => {
     render(<WhiteboardHost />, { wrapper: Wrapper });
 
     expect(screen.queryByTestId(`rotate-handle`)).not.toBeInTheDocument();
+  });
+
+  it('should not show the element bar or resize handles when drawing with the pen tool', async () => {
+    render(<WhiteboardHost />, { wrapper: Wrapper });
+    act(() => setActiveTool('pen'));
+    const draftHandler = screen.getByTestId('draft-pointer-handler');
+    await userEvent.pointer([
+      {
+        keys: '[MouseLeft>]',
+        target: draftHandler,
+        coords: { clientX: 50, clientY: 100 },
+      },
+      {
+        pointerName: 'mouse',
+        target: draftHandler,
+        coords: { clientX: 50 + 20, clientY: 100 + 20 },
+      },
+      {
+        keys: '[/MouseLeft]',
+        target: draftHandler,
+      },
+    ]);
+
+    // check that after the polyline was commited we don't see the element bar, resize handlers, outlines
+    expect(screen.queryByTestId(/-outline$/)).not.toBeInTheDocument();
+    expect(screen.queryByTestId('resize-element')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('element-bar-wrapper')).not.toBeInTheDocument();
   });
 });

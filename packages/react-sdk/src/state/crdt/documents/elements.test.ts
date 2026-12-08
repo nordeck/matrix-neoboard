@@ -16,6 +16,7 @@
 
 import { describe, expect, it } from 'vitest';
 import {
+  mockCurveElement,
   mockEllipseElement,
   mockFrameElement,
   mockImageElement,
@@ -31,6 +32,7 @@ import {
   elementSchema,
   findFrameToAttach,
   includesTextShape,
+  isCurvePathElement,
   isRotatableElement,
   isShapeWithText,
   isTextShape,
@@ -96,6 +98,86 @@ describe('isValidElement', () => {
     },
   );
 
+  it.each([
+    'M0,0',
+    'M0,0 L10,10',
+    'M0,0 L10,10 C1,2 3,4 5,6 Z',
+    'm0,0c5.24,4.71 9.76,10.36 15.71,14.14c20.35,12.95 32.4,-0.88 47.12,-14.14',
+    'M0.5,-1.5e2 L10,10',
+  ])(
+    'should accept curve path element with valid svgPathD "%s"',
+    (svgPathD) => {
+      const data = {
+        type: 'path',
+        position: { x: 1, y: 2 },
+        kind: 'curve',
+        points: [
+          { x: 0, y: 0 },
+          { x: 10, y: 10 },
+        ],
+        strokeColor: 'red',
+        svgPathD,
+      };
+
+      expect(isValidElement(data)).toBe(true);
+    },
+  );
+
+  it('should reject curve path element without svgPathD', () => {
+    const data = {
+      type: 'path',
+      position: { x: 1, y: 2 },
+      kind: 'curve',
+      points: [
+        { x: 0, y: 0 },
+        { x: 1, y: 1 },
+      ],
+      strokeColor: 'red',
+    };
+
+    expect(isValidElement(data)).toBe(false);
+  });
+
+  it.each(['line', 'polyline'])(
+    'should reject %j path element with svgPathD set',
+    (kind) => {
+      const data = {
+        type: 'path',
+        position: { x: 1, y: 2 },
+        kind,
+        points: [],
+        strokeColor: 'red',
+        svgPathD: 'M0,0 L10,10',
+      };
+
+      expect(isValidElement(data)).toBe(false);
+    },
+  );
+
+  it.each<{ x: number; y: number }[]>([
+    [],
+    [{ x: 0, y: 0 }],
+    [
+      { x: 0, y: 0 },
+      { x: 1, y: 1 },
+      { x: 2, y: 2 },
+    ],
+  ])(
+    'should reject curve path element with %j points (must be exactly 2)',
+    (points) => {
+      const data = {
+        type: 'path',
+        position: { x: 1, y: 2 },
+        kind: 'curve',
+        points,
+        strokeColor: 'red',
+        svgPathD: 'M0,0 L10,10',
+      };
+
+      expect(isValidElement(data)).toBe(false);
+    },
+  );
+
   it('should accept additional properties for path event', () => {
     const data = {
       type: 'path',
@@ -104,6 +186,32 @@ describe('isValidElement', () => {
       points: [{ x: 1, y: 2, additional: 'data' }],
       strokeColor: 'red',
       endMarker: 'arrow-head-line',
+    };
+
+    expect(isValidElement(data)).toBe(true);
+  });
+
+  it('should accept path with strokeWidth', () => {
+    const data = {
+      type: 'path',
+      position: { x: 1, y: 2 },
+      kind: 'polyline',
+      points: [],
+      strokeColor: 'red',
+      strokeWidth: 4,
+    };
+
+    expect(isValidElement(data)).toBe(true);
+  });
+
+  it('should accept path with undefined strokeWidth', () => {
+    const data = {
+      type: 'path',
+      position: { x: 1, y: 2 },
+      kind: 'polyline',
+      points: [],
+      strokeColor: 'red',
+      strokeWidth: undefined,
     };
 
     expect(isValidElement(data)).toBe(true);
@@ -250,6 +358,7 @@ describe('isValidElement', () => {
       textColor: '#ffffff',
       textBold: false,
       textItalic: true,
+      textUnderline: false,
       additional: 'data',
     };
 
@@ -311,6 +420,9 @@ describe('isValidElement', () => {
     { strokeColor: null },
     { strokeColor: 111 },
     { strokeColor: '' },
+    { strokeWidth: 0 },
+    { strokeWidth: -1 },
+    { strokeWidth: null },
     { startMarker: null },
     { startMarker: 111 },
     { startMarker: '' },
@@ -334,6 +446,12 @@ describe('isValidElement', () => {
     { attachedFrame: '' },
     { attachedFrame: '__proto__' },
     { attachedFrame: 'constructor' },
+    { svgPathD: 111 },
+    { svgPathD: null },
+    { svgPathD: '' },
+    { svgPathD: 'M0,0 L10,10 <script>alert(1)</script>' },
+    { svgPathD: 'M0,0 L10,10;' },
+    { svgPathD: 'M0,0 L10,10 #comment' },
   ])('should reject path event with patch %j', (patch: object) => {
     const data = {
       type: 'path',
@@ -383,6 +501,9 @@ describe('isValidElement', () => {
     { textItalic: null },
     { textItalic: 111 },
     { textItalic: 'other' },
+    { textUnderline: null },
+    { textUnderline: 111 },
+    { textUnderline: 'other' },
     { connectedPaths: 111 },
     { connectedPaths: null },
     { connectedPaths: [{}] },
@@ -604,6 +725,7 @@ describe('calculateBoundingRectForElements', () => {
         ],
       }),
     ];
+    // the default stroke width overflows by half on every side
     expect(calculateBoundingRectForElements(elements)).toEqual({
       offsetX: 0,
       offsetY: 1,
@@ -658,9 +780,45 @@ describe('calculateBoundingRectForElements', () => {
       height: 0,
     });
   });
+
+  it('should pad each side only by the stroke of the path defining it', () => {
+    const elements = [
+      // thick polyline in the top left
+      mockPolylineElement({
+        position: { x: 100, y: 100 },
+        points: [
+          { x: 0, y: 0 },
+          { x: 50, y: 50 },
+        ],
+        strokeWidth: 20,
+      }),
+      // thin polyline in the bottom right
+      mockPolylineElement({
+        position: { x: 300, y: 300 },
+        points: [
+          { x: 0, y: 0 },
+          { x: 50, y: 50 },
+        ],
+        strokeWidth: 2,
+      }),
+    ];
+
+    expect(calculateBoundingRectForElements(elements)).toEqual({
+      offsetX: 90,
+      offsetY: 90,
+      width: 351 - 90,
+      height: 351 - 90,
+    });
+  });
 });
 
 describe('calculateBoundingRectForElement', () => {
+  const polylinePoints = [
+    { x: 0, y: 0 },
+    { x: 20, y: 10 },
+    { x: 10, y: 30 },
+  ];
+
   it('should calculate the bounding rect for element with shape element', () => {
     const element = mockEllipseElement();
     expect(calculateBoundingRectForElement(element)).toEqual({
@@ -699,6 +857,50 @@ describe('calculateBoundingRectForElement', () => {
       offsetY: 1,
       width: 2,
       height: 2,
+    });
+  });
+
+  it('should include half of the polyline stroke width on every side', () => {
+    const element = mockPolylineElement({
+      position: { x: 100, y: 200 },
+      points: polylinePoints,
+      strokeWidth: 10,
+    });
+
+    expect(calculateBoundingRectForElement(element)).toEqual({
+      offsetX: 95,
+      offsetY: 195,
+      width: 30,
+      height: 40,
+    });
+  });
+
+  it('should use the default stroke width for a polyline without stroke width', () => {
+    const element = mockPolylineElement({
+      position: { x: 100, y: 200 },
+      points: polylinePoints,
+    });
+
+    expect(calculateBoundingRectForElement(element)).toEqual({
+      offsetX: 100 - 2,
+      offsetY: 200 - 2,
+      width: 20 + 4,
+      height: 30 + 4,
+    });
+  });
+
+  it('should not add padding for a thin polyline beyond its own stroke', () => {
+    const element = mockPolylineElement({
+      position: { x: 100, y: 200 },
+      points: polylinePoints,
+      strokeWidth: 2,
+    });
+
+    expect(calculateBoundingRectForElement(element)).toEqual({
+      offsetX: 99,
+      offsetY: 199,
+      width: 22,
+      height: 32,
     });
   });
 });
@@ -982,12 +1184,13 @@ describe('findFrameToAttach', () => {
   });
 
   it('should find frame if path element top left and bottom right corners are within the frame', () => {
+    const pad = 2;
     expect(
       findFrameToAttach(
         mockLineElement({
           points: [
-            { x: 0, y: 0 },
-            { x: 50, y: 100 },
+            { x: 0 + pad, y: 0 + pad },
+            { x: 50 - pad, y: 100 - pad },
           ],
         }),
         {
@@ -1080,5 +1283,25 @@ describe('isRotatableElement', () => {
   it('should return false for frame', () => {
     const element = mockFrameElement();
     expect(isRotatableElement(element)).toBe(false);
+  });
+});
+
+describe('isCurve', () => {
+  it('should return true for curve', () => {
+    expect(isCurvePathElement(mockCurveElement())).toBe(true);
+  });
+
+  it('should return false for polyline', () => {
+    expect(isCurvePathElement(mockPolylineElement())).toBe(false);
+  });
+
+  it('should return false for line', () => {
+    expect(isCurvePathElement(mockLineElement())).toBe(false);
+  });
+
+  it('should return false for non-path elements', () => {
+    expect(isCurvePathElement(mockRectangleElement())).toBe(false);
+    expect(isCurvePathElement(mockImageElement())).toBe(false);
+    expect(isCurvePathElement(mockFrameElement())).toBe(false);
   });
 });

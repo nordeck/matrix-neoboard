@@ -16,6 +16,7 @@
 
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
+  mockCurveElement,
   mockEllipseElement,
   mockFrameElement,
   mockLineElement,
@@ -1091,6 +1092,33 @@ describe('computeElementResize', () => {
     expect(pointResizer({ x: 10, y: 10 })).toEqual({
       x: 50,
       y: 50,
+    });
+  });
+
+  it('should scale the boundary points and the svgPathD curve together', () => {
+    const element = mockCurveElement({
+      position: { x: 0, y: 0 },
+      points: [
+        { x: 0, y: 0 },
+        { x: 20, y: 20 },
+      ],
+      svgPathD: 'M0,0 L20,20',
+    });
+
+    const { elementOverride } = computeElementResize(
+      element,
+      startDimensions,
+      endDimensions,
+      false,
+    );
+
+    expect(elementOverride).toEqual({
+      position: { x: -8, y: -8 },
+      points: [
+        { x: 0, y: 0 },
+        { x: 116, y: 116 },
+      ],
+      svgPathD: 'M0 0L116 116',
     });
   });
 });

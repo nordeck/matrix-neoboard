@@ -15,6 +15,7 @@
  */
 
 import { describe, expect, it } from 'vitest';
+import { simplifyPointsToD } from '../../../lib';
 import { mockFrameElement } from '../../../lib/testUtils';
 import { stickyColor, stickySize } from '../constants';
 import { createShape, createShapeFromPoints } from './createShape';
@@ -267,6 +268,45 @@ describe('createShapeFromPoints', () => {
     });
   });
 
+  it('should compute curve boundary points to match the curve', () => {
+    const cursorPoints = [
+      { x: 10, y: 20 },
+      { x: 30, y: 60 },
+      { x: 90, y: 40 },
+    ];
+    const result = createShapeFromPoints({
+      kind: 'curve',
+      cursorPoints,
+      strokeColor: '#000000',
+    });
+
+    // position/boundary points come from the raw cursor points' bounding
+    // box: x ranges 10..90 (width 80), y ranges 20..60 (height 40).
+    expect(result.kind).toBe('curve');
+    expect(result.position).toEqual({ x: 10, y: 20 });
+    expect(result.points).toEqual([
+      { x: 0, y: 0 },
+      { x: 80, y: expect.closeTo(40.88, 2) },
+    ]);
+
+    // the curve is generated from the same position-relative points
+    expect(result).toEqual({
+      type: 'path',
+      kind: 'curve',
+      strokeColor: '#000000',
+      position: { x: 10, y: 20 },
+      points: [
+        { x: 0, y: 0 },
+        { x: 80, y: expect.closeTo(40.88, 2) },
+      ],
+      svgPathD: simplifyPointsToD([
+        { x: 0, y: 0 },
+        { x: 20, y: 40 },
+        { x: 80, y: 20 },
+      ]),
+    });
+  });
+
   it('should create line and attach to frame', () => {
     const cursorPoints = [
       { x: 10, y: 20 },
@@ -278,7 +318,9 @@ describe('createShapeFromPoints', () => {
       cursorPoints,
       strokeColor: '#000000',
       frameElements: {
-        'frame-id-0': mockFrameElement(),
+        'frame-id-0': mockFrameElement({
+          position: { x: 10 - 4, y: 20 - 4 },
+        }),
         'frame-id-1': mockFrameElement({ position: { x: 100, y: 100 } }),
       },
     });
@@ -294,6 +336,46 @@ describe('createShapeFromPoints', () => {
       kind: 'polyline',
       attachedFrame: 'frame-id-0',
     });
+  });
+
+  it('should set the stroke width for a polyline', () => {
+    const cursorPoints = [
+      { x: 10, y: 20 },
+      { x: 30, y: 40 },
+      { x: 50, y: 60 },
+    ];
+    const result = createShapeFromPoints({
+      kind: 'polyline',
+      cursorPoints,
+      strokeColor: '#000000',
+      strokeWidth: 12,
+    });
+    expect(result).toEqual({
+      points: [
+        { x: 0, y: 0 },
+        { x: 20, y: 20 },
+        { x: 40, y: 40 },
+      ],
+      position: { x: 10, y: 20 },
+      strokeColor: '#000000',
+      strokeWidth: 12,
+      type: 'path',
+      kind: 'polyline',
+    });
+  });
+
+  it('should not add undefined strokeWidth', () => {
+    const cursorPoints = [
+      { x: 10, y: 20 },
+      { x: 30, y: 40 },
+    ];
+    const result = createShapeFromPoints({
+      kind: 'polyline',
+      cursorPoints,
+      strokeColor: '#000000',
+      strokeWidth: undefined,
+    });
+    expect(result).not.toHaveProperty('strokeWidth');
   });
 
   it('should create basic line with an end marker', () => {

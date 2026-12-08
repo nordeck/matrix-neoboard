@@ -25,6 +25,9 @@ export {
   imageElementSchema,
   includesShapeWithText,
   includesTextShape,
+  isCurvePathElement,
+  isLinePathElement,
+  isPolylinePathElement,
   isPositionClose,
   isRotatableElement,
   isShapeElementPair,
@@ -37,14 +40,17 @@ export {
   shapeElementSchema,
 } from './elements';
 export type {
+  CurvePathElement,
   Element,
   ElementBase,
   ElementKind,
   FrameElement,
   ImageElement,
   ImageMimeType,
+  LinePathElement,
   PathElement,
   PathKind,
+  PolylinePathElement,
   ShapeElement,
   ShapeKind,
   Size,
@@ -74,6 +80,7 @@ export {
   getNormalizedSlideIds,
   getSlide,
   getSlideLock,
+  keepFramesBelowOtherElements,
 } from './operations';
 export type { UpdateElementPatch } from './operations';
 export {

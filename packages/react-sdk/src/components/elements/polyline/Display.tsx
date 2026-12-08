@@ -15,7 +15,11 @@
  */
 
 import React from 'react';
-import { calculateBoundingRectForPoints, PathElement } from '../../../state';
+import {
+  calculateBoundingRectForElements,
+  PathElement,
+  PolylinePathElement,
+} from '../../../state';
 import {
   ElementContextMenu,
   MoveableElement,
@@ -36,8 +40,11 @@ const PolylineDisplay = ({
   elementMovedHasFrame,
   ...element
 }: PolylineElementProps) => {
-  const { strokeColor, strokeWidth, points } = getRenderProperties(element);
-  const boundingRect = calculateBoundingRectForPoints(element.points);
+  const { strokeColor, strokeWidth, points } = getRenderProperties(
+    element as PolylinePathElement,
+  );
+  // includes the stroke so the overlay covers the whole polyline
+  const boundingRect = calculateBoundingRectForElements([element]);
 
   const renderedChild = (
     <g>
@@ -46,6 +53,7 @@ const PolylineDisplay = ({
         points={points.map(({ x, y }) => `${x},${y}`).join(' ')}
         stroke={strokeColor}
         strokeLinejoin="round"
+        strokeLinecap="round"
         strokeWidth={strokeWidth}
       />
     </g>
@@ -69,8 +77,8 @@ const PolylineDisplay = ({
           {renderedChild}
           {elementMovedHasFrame && (
             <ElementFrameOverlay
-              offsetX={element.position.x}
-              offsetY={element.position.y}
+              offsetX={boundingRect.offsetX}
+              offsetY={boundingRect.offsetY}
               width={boundingRect.width}
               height={boundingRect.height}
             />

@@ -16,6 +16,7 @@
 
 export * from './crdt';
 export * from './export';
+export { defaultStrokeWidth } from './pathConstants';
 export { isInfiniteCanvasPresentationEdit } from './types';
 export type {
   ElementUpdate,
@@ -43,6 +44,7 @@ export {
 } from './useActiveWhiteboardInstance';
 export { useActiveWhiteboardMembers } from './useActiveWhiteboardMembers';
 export type { ActiveWhiteboardMember } from './useActiveWhiteboardMembers';
+export { useCanMoveActiveElementOneStep } from './useCanMoveActiveElementOneStep';
 export { useOwnedWhiteboard } from './useOwnedWhiteboard';
 export { usePresentationMode } from './usePresentationMode';
 export {

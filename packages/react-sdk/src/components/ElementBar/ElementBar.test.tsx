@@ -23,7 +23,11 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, Mocked } from 'vitest';
 import {
   mockEllipseElement,
+  mockFrameElement,
+  mockImageElement,
   mockLineElement,
+  mockPolylineElement,
+  mockTextElement,
   mockWhiteboardManager,
   WhiteboardTestingContextProvider,
 } from '../../lib/testUtils/documentTestUtils';
@@ -58,6 +62,7 @@ describe('<ElementBar/>', () => {
             ['element-1', mockEllipseElement()],
             ['element-2', mockLineElement()],
             ['element-3', mockEllipseElement({ text: 'test' })],
+            ['element-4', mockPolylineElement()],
           ],
         ],
       ],
@@ -211,6 +216,71 @@ describe('<ElementBar/>', () => {
     expect(
       within(toolbar).getByRole('button', { name: 'Delete element' }),
     ).toBeInTheDocument();
+  });
+
+  it('should show the polyline stroke width select when a polyline is selected', () => {
+    activeSlide.setActiveElementIds(['element-4']);
+    render(<ElementBar />, { wrapper: Wrapper });
+
+    const toolbar = screen.getByRole('toolbar', { name: 'Element' });
+
+    expect(
+      within(toolbar).getByRole('combobox', {
+        name: 'Select stroke width',
+      }),
+    ).toBeInTheDocument();
+  });
+
+  it('should not show the polyline stroke width select when the active element is not a polyline', () => {
+    activeSlide.setActiveElementIds(['element-1']);
+    render(<ElementBar />, { wrapper: Wrapper });
+
+    const toolbar = screen.getByRole('toolbar', { name: 'Element' });
+
+    expect(
+      within(toolbar).queryByRole('combobox', {
+        name: 'Select stroke width',
+      }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('should show the color picker when a shape is selected', () => {
+    activeSlide.setActiveElementIds(['element-1']);
+    render(<ElementBar />, { wrapper: Wrapper });
+
+    expect(
+      screen.getByRole('button', { name: 'Pick a color' }),
+    ).toBeInTheDocument();
+  });
+
+  it('should show the color picker when only text elements are selected', () => {
+    const elementId = activeSlide.addElement(mockTextElement());
+    activeSlide.setActiveElementIds([elementId]);
+    render(<ElementBar />, { wrapper: Wrapper });
+
+    expect(
+      screen.getByRole('button', { name: 'Pick a color' }),
+    ).toBeInTheDocument();
+  });
+
+  it('should hide the color picker when only image elements are selected', () => {
+    const elementId = activeSlide.addElement(mockImageElement());
+    activeSlide.setActiveElementIds([elementId]);
+    render(<ElementBar />, { wrapper: Wrapper });
+
+    expect(
+      screen.queryByRole('button', { name: 'Pick a color' }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('should hide the color picker when only frame elements are selected', () => {
+    const elementId = activeSlide.addElement(mockFrameElement());
+    activeSlide.setActiveElementIds([elementId]);
+    render(<ElementBar />, { wrapper: Wrapper });
+
+    expect(
+      screen.queryByRole('button', { name: 'Pick a color' }),
+    ).not.toBeInTheDocument();
   });
 
   it.each([

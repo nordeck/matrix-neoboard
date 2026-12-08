@@ -16,6 +16,7 @@
 
 import React, { PropsWithChildren } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useActiveElements, useElements } from '../../state';
 import { Toolbar } from '../common/Toolbar';
 import { ElementColorPicker } from './ColorPickerButton/ElementColorPicker';
 import { TextColorPicker } from './ColorPickerButton/TextColorPicker';
@@ -24,15 +25,27 @@ import { DuplicateActiveElementButton } from './DuplicateActiveElementButton';
 import { FontFamilyButton } from './FontFamilyButton';
 import { FontSizeButton } from './FontSizeButton';
 import { LineMarkerButtons } from './LineMarkerButtons';
+import {
+  PathStrokeWidthSelect,
+  useActivePathStrokeWidth,
+} from './PathStrokeWidthSelect';
 import { TextAlignmentButtons } from './TextAlignmentButtons';
 import { TextBoldButton } from './TextBoldButton';
 import { TextItalicButton } from './TextItalicButton';
+import { TextUnderlineButton } from './TextUnderlineButton';
 
 function ElementBar({
   showTextTools = true,
 }: PropsWithChildren<{ showTextTools?: boolean }>) {
   const { t } = useTranslation('neoboard');
   const toolbarTitle = t('elementBar.title', 'Element');
+  const { strokeWidth } = useActivePathStrokeWidth();
+  const { activeElementIds } = useActiveElements();
+  const activeElements = Object.values(useElements(activeElementIds));
+
+  const hasColoredElements = activeElements.some(
+    (e) => e.type === 'shape' || e.type === 'path',
+  );
 
   return (
     <Toolbar aria-label={toolbarTitle}>
@@ -43,11 +56,15 @@ function ElementBar({
           <FontSizeButton />
           <TextBoldButton />
           <TextItalicButton />
+          <TextUnderlineButton />
           <TextAlignmentButtons />
           <TextColorPicker />
         </>
       )}
-      <ElementColorPicker />
+      {hasColoredElements && <ElementColorPicker />}
+      {strokeWidth !== undefined && (
+        <PathStrokeWidthSelect strokeWidth={strokeWidth} />
+      )}
       <DuplicateActiveElementButton />
       <DeleteActiveElementButton />
     </Toolbar>

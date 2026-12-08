@@ -29,6 +29,7 @@ import {
 } from 'vitest';
 import { WhiteboardHost } from '../..';
 import {
+  mockCurveElement,
   mockEllipseElement,
   mockFrameElement,
   mockTextElement,
@@ -36,6 +37,7 @@ import {
   WhiteboardTestingContextProvider,
 } from '../../../../lib/testUtils';
 import {
+  PathElement,
   Point,
   WhiteboardInstance,
   WhiteboardManager,
@@ -106,8 +108,19 @@ describe('MovableElement', () => {
                 position: { x: 500, y: 500 },
                 width: 300,
                 height: 300,
+                attachedElements: ['ellipse-in-frame-0'],
               }),
             ],
+            [
+              'ellipse-in-frame-0',
+              mockEllipseElement({
+                position: { x: 510, y: 510 },
+                width: 100,
+                height: 100,
+                attachedFrame: 'frame-0',
+              }),
+            ],
+            ['curve-0', mockCurveElement()],
           ],
         ],
       ],
@@ -187,5 +200,114 @@ describe('MovableElement', () => {
     // expect that element stays in place
     const newEllipse = activeSlide.getElement('element-0');
     expect(oldEllipse?.position).toEqual(newEllipse?.position);
+  });
+
+  it('should not detach elements from a frame using touch move if a selection happens during move', () => {
+    render(<WhiteboardHost />, { wrapper: Wrapper });
+
+    const frame = activeSlide.getElement('frame-0');
+
+    // Using the touch events here because the react-draggable
+    // library does not listen to pointer events.
+
+    const htmlFrameElement = screen.getByTestId('element-frame-frame-0');
+
+    fireEvent.touchStart(htmlFrameElement, {
+      touches: [
+        {
+          identifier: 0,
+          clientX: 505,
+          clientY: 505,
+          isPrimary: true,
+        },
+      ],
+    });
+
+    fireEvent.touchMove(htmlFrameElement, {
+      touches: [
+        {
+          identifier: 0,
+          clientX: 510,
+          clientY: 510,
+          isPrimary: true,
+        },
+      ],
+    });
+
+    // frame got selected before the touch ends
+    act(() => activeSlide.setActiveElementIds(['frame-0']));
+
+    fireEvent.touchEnd(htmlFrameElement, {
+      touches: [],
+      changedTouches: [
+        {
+          identifier: 0,
+          clientX: 510,
+          clientY: 510,
+        },
+      ],
+    });
+
+    const newFrame = activeSlide.getElement('frame-0');
+    expect(newFrame).toEqual(frame);
+
+    expect(newFrame).toMatchObject({
+      attachedElements: ['ellipse-in-frame-0'],
+    });
+    // check that ellipse is connected to the frame
+    expect(activeSlide.getElement('ellipse-in-frame-0')).toMatchObject({
+      attachedFrame: 'frame-0',
+    });
+  });
+
+  it('should not change the svgPathD string while drag-moving it', () => {
+    render(<WhiteboardHost />, { wrapper: Wrapper });
+
+    const element = screen.getByTestId('element-curve-0');
+    const oldPath = activeSlide.getElement('curve-0') as PathElement;
+
+    // select the curve before starting the drag, so the move is applied
+    act(() => activeSlide.setActiveElementIds(['curve-0']));
+
+    fireEvent.touchStart(element, {
+      touches: [
+        {
+          identifier: 0,
+          clientX: 300,
+          clientY: 300,
+          isPrimary: true,
+        },
+      ],
+    });
+
+    fireEvent.touchMove(element, {
+      touches: [
+        {
+          identifier: 0,
+          clientX: 350,
+          clientY: 350,
+          isPrimary: true,
+        },
+      ],
+    });
+
+    fireEvent.touchEnd(element, {
+      touches: [],
+      changedTouches: [
+        {
+          identifier: 0,
+          clientX: 350,
+          clientY: 350,
+        },
+      ],
+    });
+
+    const newPath = activeSlide.getElement('curve-0');
+
+    // the element actually moved, but curve stays the same
+    expect(newPath).toEqual({
+      ...oldPath,
+      position: newPath?.position,
+    });
   });
 });

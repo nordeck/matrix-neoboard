@@ -1,5 +1,71 @@
 # @nordeck/matrix-neoboard-react-sdk
 
+## 2.2.0
+
+### Minor Changes
+
+- f45f9ec: Sort frames behind all other elements immediately after a document is loaded. Reordering shortcuts and the context menu no longer move frames above shapes.
+
+## 2.1.0
+
+### Minor Changes
+
+- 6ff8586: Add a new toolbar above the Pen tool for modifying the properties of the next stroke and duplicating or deleting the last stroke.
+- 74fc88d: Smooth out strokes drawn freehand with the Pen tool and introduce a new path element kind 'curve'.
+- f18d399: Add a stroke width dropdown to the element bar for polyline elements in the active selection. Element bounds now include the stroke width, so the selection border, resize handles, frame overlay and PDF export fully contain thick polylines. Polylines also have rounded caps at both ends.
+
+### Patch Changes
+
+- 16026a1: Refactor elements.ts to use a union type to represent line, polyline, curve path elements
+
+## 2.0.1
+
+### Patch Changes
+
+- 65c2cee: Fix command+D, delete shortcuts for single element
+- e18a931: Fixed getting stuck in the drag-select mode when using a pen or a drawing stylus that gets detected even when not touching the drawing surface.
+
+## 2.0.0
+
+### Major Changes
+
+- 888becf: Set `REACT_APP_INFINITE_CANVAS` to `true` and `REACT_APP_RTC` to `'matrixrtc'` by default
+
+### Minor Changes
+
+- 23295a4: The element bar and resize handles no longer obstruct the canvas while drawing with the Pen tool.
+
+## 1.5.0
+
+### Minor Changes
+
+- e80cb9f: Add bring to front, bring to back shortcuts to reorder elements
+- 8084e86: List keyboard shortcuts in a modal dialog available via the Help Center.
+- cf33767: Add select all elements shortcut
+- 8c3bc36: Update PDF export in the infinite canvas mode. Each frame now exports as a page. If no frames exist, all elements are exported and the surrounding whitespace is cropped.
+- 35492d8: Move elements with arrow keys
+- 1e3cda7: Migrate slides into frames in infinite canvas mode
+- c461bfe: Update MatrixRTC implementation to MSC4143, MSC4354, MSC4195
+- b591225: Exit text editing mode on Escape key
+- 3c6f791: Presentation mode for frames
+- 3a891e1: Implement single element rotation
+- 6ce67c3: Add block arrow shape
+- b9234ce: Add basic touchscreen support. Tap and drag with one finger to pan, select, deselect, add, and draw. Pinch with two fingers to zoom. Simplify frame selection mechanic to adapt to touchscreens. Double-tap elements to edit text. Long press to open an element's context menu.
+- ff986c5: Support underline text formatting
+
+### Patch Changes
+
+- c37fe96: Switch lodash imports to per-function entry points
+- c089586: Fixed elements getting detached from a frame when the frame gets interactions using the select/move touch gestures.
+- b0577db: Fixes LiveKit JWT Service rejection of raw Widget API provided OpenID tokens
+- 57b6f5f: fix clipboard shortcuts not working in presentation mode when edit mode is enabled
+- 29457e8: Update lodash to 4.18.1 for CVEs: `CVE-2026-2950`, `CVE-2026-4800`
+- ef0749c: Refactor infinite canvas to use `viewBox` for transformations and simplify API
+- 94d98c9: Update react-hotkeys-hook to 5.3.2 and add tests to other shortcuts to check hotkey disabling
+- 1ec862b: Fix re-rendering of all MoveableElements when a single element is moved
+- 19aad07: Fix the rotated element frame overlay to display correctly when attached. Update the attach logic to consider element rotation.
+- a9532ff: Fix undo/redo shortcuts for non-QWERTY keyboard layouts (e.g. German QWERTZ)
+
 ## 1.4.0
 
 ### Minor Changes

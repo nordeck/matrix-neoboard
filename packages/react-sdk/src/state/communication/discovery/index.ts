@@ -15,15 +15,7 @@
  */
 
 export { MatrixRtcSessionManagerImpl } from './matrixRtcSessionManagerImpl';
-
-export type {
-  LivekitFocus,
-  LivekitFocusActive,
-  LivekitFocusConfig,
-  RTCFocus,
-} from './matrixRtcFocus';
-
-export { isLivekitFocusConfig } from './matrixRtcFocus';
+export type { MatrixRtcSession } from './matrixRtcSessionManagerImpl';
 
 export { SessionManagerImpl } from './sessionManagerImpl';
 export type { Session, SessionManager } from './types';

@@ -17,7 +17,6 @@
 export {
   gridCellSize,
   infiniteCanvasMode,
-  matrixRtcMode,
   moveShiftMultiplier,
   moveStepSize,
   whiteboardHeight,

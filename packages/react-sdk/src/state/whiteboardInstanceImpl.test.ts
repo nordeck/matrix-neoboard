@@ -44,6 +44,7 @@ import {
   Document,
   DocumentStatistics,
   generateAddElement,
+  generateAddElements,
   generateAddSlide,
   generateMoveSlide,
   generateRemoveSlide,
@@ -109,9 +110,12 @@ describe('WhiteboardInstanceImpl', () => {
     communicationChannel = {
       broadcastMessage: vi.fn(),
       observeMessages: vi.fn().mockReturnValue(messageSubject),
-      getStatistics: vi
-        .fn()
-        .mockReturnValue({ localSessionId: 'own', peerConnections: {} }),
+      getStatistics: vi.fn().mockReturnValue({
+        localSession: {
+          sessionId: 'own',
+        },
+        peerConnections: {},
+      }),
       observeStatistics: vi
         .fn()
         .mockReturnValue(observeCommunicationStatisticsSubject),
@@ -205,7 +209,12 @@ describe('WhiteboardInstanceImpl', () => {
     );
 
     expect(whiteboardInstance.getWhiteboardStatistics()).toEqual({
-      communicationChannel: { localSessionId: 'own', peerConnections: {} },
+      communicationChannel: {
+        localSession: {
+          sessionId: 'own',
+        },
+        peerConnections: {},
+      },
     });
 
     const statistics = firstValueFrom(
@@ -227,14 +236,20 @@ describe('WhiteboardInstanceImpl', () => {
     };
 
     observeCommunicationStatisticsSubject.next({
-      localSessionId: 'own',
+      localSession: {
+        sessionId: 'own',
+      },
       peerConnections: { key: peerConnectionStatistics },
+      sessions: {},
     });
 
     expect(await statistics).toEqual({
       communicationChannel: {
-        localSessionId: 'own',
+        localSession: {
+          sessionId: 'own',
+        },
         peerConnections: { key: peerConnectionStatistics },
+        sessions: {},
       },
     });
   });
@@ -248,7 +263,12 @@ describe('WhiteboardInstanceImpl', () => {
     );
 
     expect(whiteboardInstance.getWhiteboardStatistics()).toEqual({
-      communicationChannel: { localSessionId: 'own', peerConnections: {} },
+      communicationChannel: {
+        localSession: {
+          sessionId: 'own',
+        },
+        peerConnections: {},
+      },
     });
 
     const statistics = firstValueFrom(
@@ -261,7 +281,12 @@ describe('WhiteboardInstanceImpl', () => {
     });
 
     expect(await statistics).toEqual({
-      communicationChannel: { localSessionId: 'own', peerConnections: {} },
+      communicationChannel: {
+        localSession: {
+          sessionId: 'own',
+        },
+        peerConnections: {},
+      },
       document: {
         contentSizeInBytes: 100,
         documentSizeInBytes: 200,
@@ -524,6 +549,7 @@ describe('WhiteboardInstanceImpl', () => {
     expect(communicationChannel.broadcastMessage).toHaveBeenCalledWith(
       'net.nordeck.whiteboard.focus_on',
       { slideId: slide0 },
+      { reliable: true },
     );
   });
 
@@ -981,6 +1007,94 @@ describe('WhiteboardInstanceImpl', () => {
     expect(communicationChannel.destroy).toHaveBeenCalled();
 
     expect(destroySlideSpy).toHaveBeenCalled();
+  });
+
+  it('should sort the frames of the document after it was loaded initially', () => {
+    // frameElementIds only exist in v1 documents
+    document = createWhiteboardDocument(WhiteboardDocumentVersion.v1);
+    synchronizedDocument.getDocument.mockReturnValue(document);
+
+    const whiteboardInstance = new WhiteboardInstanceImpl(
+      synchronizedDocument,
+      communicationChannel,
+      mockWhiteboard(),
+      '@user-id:example.com',
+    );
+
+    // simulate a loaded document where frames are mixed with other elements
+    const slide = whiteboardInstance.getSlide(slide0);
+    const [addElementsChangeFn, [line0, frame0, line1, frame1]] =
+      generateAddElements(slide0, [
+        mockLineElement(),
+        mockFrameElement(),
+        mockLineElement(),
+        mockFrameElement(),
+      ]);
+    document.performChange(addElementsChangeFn);
+
+    expect(whiteboardInstance.isLoading()).toBe(true);
+    expect(slide.getElementIds()).toEqual([line0, frame0, line1, frame1]);
+
+    observeIsLoadingSubject.next(false);
+
+    expect(whiteboardInstance.isLoading()).toBe(false);
+    expect(slide.getElementIds()).toEqual([frame0, frame1, line0, line1]);
+  });
+
+  it('should clear the undo manager after the frames were sorted', async () => {
+    // frameElementIds only exist in v1 documents
+    document = createWhiteboardDocument(WhiteboardDocumentVersion.v1);
+    synchronizedDocument.getDocument.mockReturnValue(document);
+
+    const whiteboardInstance = new WhiteboardInstanceImpl(
+      synchronizedDocument,
+      communicationChannel,
+      mockWhiteboard(),
+      '@user-id:example.com',
+    );
+
+    const undoRedoStates = firstValueFrom(
+      whiteboardInstance.observeUndoRedoState().pipe(take(3), toArray()),
+    );
+
+    // simulate a loaded document where a frame is behind another element
+    const [addElementsChangeFn] = generateAddElements(slide0, [
+      mockLineElement(),
+      mockFrameElement(),
+    ]);
+    document.performChange(addElementsChangeFn);
+
+    observeIsLoadingSubject.next(false);
+
+    expect(await undoRedoStates).toEqual([
+      { canUndo: false, canRedo: false }, // at start
+      { canUndo: true, canRedo: false }, // after add elements
+      { canUndo: false, canRedo: false }, // after sort and clear
+    ]);
+  });
+
+  it('should not change the order if the frames are already sorted after the document was loaded initially', () => {
+    // frameElementIds only exist in v1 documents
+    document = createWhiteboardDocument(WhiteboardDocumentVersion.v1);
+    synchronizedDocument.getDocument.mockReturnValue(document);
+
+    const whiteboardInstance = new WhiteboardInstanceImpl(
+      synchronizedDocument,
+      communicationChannel,
+      mockWhiteboard(),
+      '@user-id:example.com',
+    );
+
+    const slide = whiteboardInstance.getSlide(slide0);
+    const [addElementsChangeFn, [frame0, line0, line1]] = generateAddElements(
+      slide0,
+      [mockFrameElement(), mockLineElement(), mockLineElement()],
+    );
+    document.performChange(addElementsChangeFn);
+
+    observeIsLoadingSubject.next(false);
+
+    expect(slide.getElementIds()).toEqual([frame0, line0, line1]);
   });
 });
 

@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-import { Elements, ElementUpdate } from '../../state/types';
+import { Elements, ElementUpdate } from '../../state';
 
 /**
  * Calculate the text bold updates for all shape elements.

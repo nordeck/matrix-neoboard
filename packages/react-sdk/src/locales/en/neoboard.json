@@ -15,25 +15,27 @@
         "dataChannel": "Data Channel",
         "dataTransfer": "Data Transfer",
         "impolite": "Impolite",
+        "localMemberId": "Local Member Id",
+        "localParticipantIdentity": "Local Participant Identity",
         "localSessionId": "Local Session Id",
+        "localSfuConnectionId": "Local SFU Connection Id",
         "messagesReceived": "Messages Received",
         "peers": "Peers",
         "received": "Received",
+        "remoteParticipantIdentities": "Remote Participant Identities",
         "remoteSessionId": "Remote Session Id",
+        "remoteUserId": "Remote User Id",
         "signaling": "Signaling",
         "tableAriaLabel": "Communication Channel Statistics",
         "true": "true",
-        "userId": "User Id",
         "whiteboardSessionsTable": {
-          "expire": "Session will expire in {{expire}}.",
-          "expiresState": "State",
           "noData": "No whiteboard sessions available",
           "sessionId": "Session ID",
           "tableAriaLabel": "Whiteboard Sessions",
           "userId": "User ID"
         }
       },
-      "communicationChannelStatisticsTitle": "Communication Channel Statistics (WRTC)",
+      "communicationChannelStatisticsTitle": "Communication Channel Statistics",
       "documentSyncStatistics": {
         "binaryJsonSize": "Binary / JSON Size (bytes)",
         "false": "false",
@@ -164,12 +166,14 @@
     "lineEnd": "Line End",
     "lineMarkerSwitch": "Line Marker Switch",
     "lineStart": "Line Start",
+    "polylineStrokeWidth": "Select stroke width",
     "textAlignment": "Text Alignment",
     "textAlignmentCenter": "Center",
     "textAlignmentLeft": "Left",
     "textAlignmentRight": "Right",
     "textBold": "Bold",
     "textItalic": "Italic",
+    "textUnderline": "Underline",
     "title": "Element"
   },
   "elementContextMenu": {
@@ -293,6 +297,13 @@
     "messagesSent": "Sent",
     "sent": "Sent"
   },
+  "penToolsBar": {
+    "deleteLastStroke": "Delete last stroke",
+    "duplicateLastStroke": "Duplicate last stroke",
+    "pickNextStrokeColor": "Pick the next stroke color",
+    "selectNextStrokeWidth": "Select the next stroke width",
+    "title": "Pen"
+  },
   "presentBar": {
     "addFrameToEnablePresentationMode": "Add a frame to enable presentation mode",
     "disableEditing": "Disable editing",
@@ -369,6 +380,7 @@
     "imageUploadTool": "Upload image",
     "lineTool": "Line",
     "penTool": "Pen",
+    "penToolsBarAnnouncement": "Pen toolbar available. Press Tab to move into it.",
     "rectangleTool": "Rectangle",
     "roundedRectangleTool": "Rounded rectangle",
     "selectTool": "Select",

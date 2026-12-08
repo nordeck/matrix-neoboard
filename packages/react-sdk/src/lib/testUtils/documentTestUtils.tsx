@@ -28,10 +28,12 @@ import {
   usePauseHotkeysScope,
 } from '../../components/WhiteboardHotkeysProvider';
 import {
+  CurvePathElement,
   Element,
   FrameElement,
   ImageElement,
-  PathElement,
+  LinePathElement,
+  PolylinePathElement,
   ShapeElement,
   Slide,
   SlideProvider,
@@ -46,6 +48,7 @@ import {
   CommunicationChannel,
   Message,
   PeerConnectionStatistics,
+  SessionStatistics,
 } from '../../state/communication';
 import { SharedMap, YArray, YMap } from '../../state/crdt/y';
 import {
@@ -56,6 +59,7 @@ import {
 import { WhiteboardInstanceImpl } from '../../state/whiteboardInstanceImpl';
 import { createStore } from '../../store';
 import { isInfiniteCanvasMode } from '../isInfiniteCanvasMode';
+import { isMatrixRtcMode } from '../isMatrixRtcMode';
 import { mockWhiteboard } from './matrixTestUtils';
 
 type MockWhiteboardOptions =
@@ -135,27 +139,34 @@ export function mockWhiteboardManager(
   document.getUndoManager().clear();
 
   const messageSubject = new Subject<Message>();
+  const peerConnections = {
+    'peer-0': mockPeerConnectionStatistics(
+      '@user-alice:example.com',
+      'connected',
+    ),
+  };
+  const sessions: Record<string, SessionStatistics> = isMatrixRtcMode()
+    ? {
+        other: { userId: '@user-alice:example.com' },
+      }
+    : {};
   const communicationChannel = {
     broadcastMessage: vi.fn(),
     observeMessages: vi.fn(() => messageSubject),
     getStatistics: vi.fn(() => ({
-      localSessionId: 'own',
-      peerConnections: {
-        'peer-0': mockPeerConnectionStatistics(
-          '@user-alice:example.com',
-          'connected',
-        ),
+      localSession: {
+        sessionId: 'own',
       },
+      peerConnections,
+      sessions,
     })),
     observeStatistics: vi.fn(() =>
       of({
-        localSessionId: 'own',
-        peerConnections: {
-          'peer-0': mockPeerConnectionStatistics(
-            '@user-alice:example.com',
-            'connected',
-          ),
+        localSession: {
+          sessionId: 'own',
         },
+        peerConnections,
+        sessions,
       }),
     ),
     destroy: vi.fn(),
@@ -294,11 +305,13 @@ export function mockPeerConnectionStatistics(
   remoteUserId: string,
   connectionState: string,
   remoteSessionId: string = 'other',
+  remoteParticipantIdentities?: string[],
 ): PeerConnectionStatistics {
   return {
     remoteUserId,
     connectionState,
     remoteSessionId,
+    remoteParticipantIdentities,
     impolite: true,
     bytesReceived: 0,
     bytesSent: 0,
@@ -391,7 +404,9 @@ export function mockEllipseElement(
   };
 }
 
-export function mockLineElement(path: Partial<PathElement> = {}): PathElement {
+export function mockLineElement(
+  path: Partial<LinePathElement> = {},
+): LinePathElement {
   return {
     type: 'path',
     kind: 'line',
@@ -405,7 +420,9 @@ export function mockLineElement(path: Partial<PathElement> = {}): PathElement {
   };
 }
 
-export function mockPolylineElement(path: Partial<PathElement> = {}): Element {
+export function mockPolylineElement(
+  path: Partial<PolylinePathElement> = {},
+): PolylinePathElement {
   return {
     type: 'path',
     kind: 'polyline',
@@ -416,6 +433,23 @@ export function mockPolylineElement(path: Partial<PathElement> = {}): Element {
       { x: 2, y: 3 },
       { x: 4, y: 5 },
     ],
+    ...path,
+  };
+}
+
+export function mockCurveElement(
+  path: Partial<CurvePathElement> = {},
+): CurvePathElement {
+  return {
+    type: 'path',
+    kind: 'curve',
+    position: { x: 0, y: 1 },
+    strokeColor: '#ffffff',
+    points: [
+      { x: 0, y: 0 },
+      { x: 4, y: 6 },
+    ],
+    svgPathD: 'M0,0 C2,4 4,6 4,6',
     ...path,
   };
 }

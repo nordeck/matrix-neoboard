@@ -19,6 +19,7 @@ import loglevel from 'loglevel';
 // Do not import from the index file to prevent cyclic dependencies
 import clamp from 'lodash/clamp';
 import { defaultAcceptedImageTypes } from '../../../components/ImageUpload/consts';
+import { defaultStrokeWidth } from '../../pathConstants';
 import { Elements } from '../../types';
 import {
   BoundingRect,
@@ -44,20 +45,10 @@ const elementBaseSchema = Joi.object<ElementBase, true>({
   .required();
 
 export type ShapeKind =
-  | 'rectangle'
-  | 'circle'
-  | 'ellipse'
-  | 'triangle'
-  | 'block-arrow';
+  'rectangle' | 'circle' | 'ellipse' | 'triangle' | 'block-arrow';
 export type TextAlignment = 'left' | 'center' | 'right';
 export type TextFontFamily =
-  | 'Abel'
-  | 'Actor'
-  | 'Adamina'
-  | 'Chewy'
-  | 'Gwendolyn'
-  | 'Inter'
-  | 'Pirata One';
+  'Abel' | 'Actor' | 'Adamina' | 'Chewy' | 'Gwendolyn' | 'Inter' | 'Pirata One';
 
 export type ShapeElement = ElementBase & {
   type: 'shape';
@@ -72,6 +63,7 @@ export type ShapeElement = ElementBase & {
   textAlignment?: TextAlignment;
   textColor?: string;
   textBold?: boolean;
+  textUnderline?: boolean;
   textItalic?: boolean;
   stickyNote?: boolean;
   textSize?: number;
@@ -100,6 +92,7 @@ export const shapeElementSchema = elementBaseSchema
     textColor: Joi.string().strict(),
     textBold: Joi.boolean(),
     textItalic: Joi.boolean(),
+    textUnderline: Joi.boolean(),
     stickyNote: Joi.boolean(),
     textSize: Joi.number().strict(),
     textFontFamily: Joi.string().strict().default('Inter'),
@@ -109,13 +102,12 @@ export const shapeElementSchema = elementBaseSchema
   })
   .required();
 
-export type PathKind = 'line' | 'polyline';
+export type PathKind = 'line' | 'polyline' | 'curve';
 
 export type LineMarker = 'arrow-head-line';
 
-export type PathElement = ElementBase & {
+type PathElementBase = ElementBase & {
   type: 'path';
-  kind: PathKind;
   points: Point[];
   strokeColor: string;
   startMarker?: LineMarker;
@@ -125,17 +117,51 @@ export type PathElement = ElementBase & {
   attachedFrame?: string;
 };
 
+export type LinePathElement = PathElementBase & {
+  kind: 'line';
+};
+
+export type PolylinePathElement = PathElementBase & {
+  kind: 'polyline';
+  strokeWidth?: number;
+};
+
+export type CurvePathElement = PathElementBase & {
+  kind: 'curve';
+  strokeWidth?: number;
+  svgPathD: string;
+};
+
+export type PathElement =
+  LinePathElement | PolylinePathElement | CurvePathElement;
+
+// Matches only the characters allowed in an SVG `<path d="...">` attribute
+const svgPathDPattern = /^[MmLlHhVvCcSsQqTtAaZz0-9.,eE+\-\s]*$/;
+
 export const pathElementSchema = elementBaseSchema
   .append<PathElement>({
     type: Joi.string().valid('path').required(),
-    kind: Joi.string().valid('line', 'polyline').required(),
-    points: Joi.array().items(pointSchema).required(),
+    kind: Joi.string().valid('line', 'polyline', 'curve').required(),
+    // For "curve" the 2 points holds the curve's own bounding-box corners
+    points: Joi.array()
+      .items(pointSchema)
+      .when('kind', {
+        is: 'curve',
+        then: Joi.array().length(2).required(),
+        otherwise: Joi.required(),
+      }),
     strokeColor: Joi.string().required(),
+    strokeWidth: Joi.number().strict().greater(0),
     startMarker: Joi.string().valid('arrow-head-line'),
     endMarker: Joi.string().valid('arrow-head-line'),
     connectedElementStart: Joi.string().not(...disallowElementIds),
     connectedElementEnd: Joi.string().not(...disallowElementIds),
     attachedFrame: Joi.string().not(...disallowElementIds),
+    svgPathD: Joi.string().pattern(svgPathDPattern).when('kind', {
+      is: 'curve',
+      then: Joi.required(),
+      otherwise: Joi.forbidden(),
+    }),
   })
   .required();
 
@@ -158,10 +184,7 @@ export const frameElementSchema = elementBaseSchema
   .required();
 
 export type ImageMimeType =
-  | 'image/gif'
-  | 'image/jpeg'
-  | 'image/png'
-  | 'image/svg+xml';
+  'image/gif' | 'image/jpeg' | 'image/png' | 'image/svg+xml';
 
 export type ImageElement = ElementBase & {
   type: 'image';
@@ -270,10 +293,24 @@ function getElementBoundingPoints(element: Element): Point[] {
   }
 
   if (element.type === 'path') {
-    return element.points.map((p) => ({
-      x: element.position.x + p.x,
-      y: element.position.y + p.y,
-    }));
+    const { offsetX, offsetY, width, height } = calculateBoundingRectForPoints(
+      element.points.map((p) => ({
+        x: element.position.x + p.x,
+        y: element.position.y + p.y,
+      })),
+    );
+
+    // A stroke is centered on the path, so half of it overflows the geometry.
+    // lines will get 0 padding because they don't support strokeWidth yet
+    const padding =
+      (element.kind === 'polyline' || element.kind === 'curve'
+        ? (element.strokeWidth ?? defaultStrokeWidth)
+        : 0) / 2;
+
+    return [
+      { x: offsetX - padding, y: offsetY - padding },
+      { x: offsetX + width + padding, y: offsetY + height + padding },
+    ];
   }
 
   // default way to get the boundary
@@ -384,6 +421,24 @@ export function isShapeElementPair(
   pair: [string, Element],
 ): pair is [string, ShapeElement] {
   return pair[1].type === 'shape';
+}
+
+export function isLinePathElement(
+  element: Element,
+): element is LinePathElement {
+  return element.type === 'path' && element.kind === 'line';
+}
+
+export function isPolylinePathElement(
+  element: Element,
+): element is PolylinePathElement {
+  return element.type === 'path' && element.kind === 'polyline';
+}
+
+export function isCurvePathElement(
+  element: Element,
+): element is CurvePathElement {
+  return element.type === 'path' && element.kind === 'curve';
 }
 
 export function isRotatableElement(
