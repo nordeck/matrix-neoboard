@@ -15,13 +15,21 @@
  */
 
 import { Tab } from '@mui/base';
+import { MuiCancellableEvent } from '@mui/base/utils/MuiCancellableEvent';
 import LockOutlinedIcon from '@mui/icons-material/LockOutlined';
 import { alpha, Stack, styled, Tooltip, Typography } from '@mui/material';
 import { unstable_useId as useId, visuallyHidden } from '@mui/utils';
+import { KeyboardEvent, MouseEvent, useCallback } from 'react';
 import { Draggable } from 'react-beautiful-dnd';
 import { useTranslation } from 'react-i18next';
 import { isInfiniteCanvasMode } from '../../lib';
-import { SlideProvider, useActiveSlide, useSlideIsLocked } from '../../state';
+import {
+  SlideProvider,
+  useActiveSlide,
+  useActiveSlideOrFrame,
+  useActiveWhiteboardInstance,
+  useSlideIsLocked,
+} from '../../state';
 import { SlidePreview } from '../Whiteboard';
 import { withContextMenu } from './withContextMenu';
 
@@ -49,22 +57,56 @@ const TabWithContextMenu = withContextMenu(TabStyled);
 export type SlideListItemProps = {
   slideId: string;
   slideIndex: number;
-  active?: boolean;
 };
 
-export function SlideListItem({
-  slideId,
-  slideIndex,
-  active = false,
-}: SlideListItemProps) {
+export function SlideListItem({ slideId, slideIndex }: SlideListItemProps) {
+  const { activeId: activeSlideOrFrameId } = useActiveSlideOrFrame();
   const { activeSlideId } = useActiveSlide();
   const { t } = useTranslation('neoboard');
   const isLocked = useSlideIsLocked(
     isInfiniteCanvasMode() ? undefined : slideId,
   );
 
+  const active = slideId === activeSlideOrFrameId;
+
   const titleId = useId();
   const descriptionId = useId();
+
+  const whiteboardInstance = useActiveWhiteboardInstance();
+
+  const handleClick = useCallback(
+    (event: MouseEvent | KeyboardEvent) => {
+      if (!isInfiniteCanvasMode()) return;
+
+      // MUI also calls the click handler for Enter (keydown) and Space (keyup)
+      if (event.type !== 'click') {
+        event.preventDefault();
+        return;
+      }
+
+      if (!active) return;
+
+      // MUI quirk, without it the frame will get reactivated again
+      event.preventDefault();
+
+      whiteboardInstance.setActiveFrameElementId(undefined);
+    },
+    [active, whiteboardInstance],
+  );
+
+  const handleKeyDown = useCallback(
+    (event: KeyboardEvent & MuiCancellableEvent) => {
+      if (!isInfiniteCanvasMode() || !active) return;
+      if (event.key !== ' ' && event.key !== 'Enter') return;
+
+      // Skip the MUI keyboard handling, it would select the item again
+      event.defaultMuiPrevented = true;
+      event.preventDefault();
+
+      whiteboardInstance.setActiveFrameElementId(undefined);
+    },
+    [active, whiteboardInstance],
+  );
 
   return (
     <Draggable
@@ -75,6 +117,10 @@ export function SlideListItem({
       {(provided, snapshot) => (
         <TabWithContextMenu
           slots={{ root: 'div' }}
+          // MUI quirk, have to handle clicks on the root slot
+          slotProps={{
+            root: { onClick: handleClick, onKeyDown: handleKeyDown },
+          }}
           innerRef={provided.innerRef}
           {...provided.draggableProps}
           {...provided.dragHandleProps}
@@ -83,7 +129,9 @@ export function SlideListItem({
           // https://github.com/mui/material-ui/issues/36800
           disabled={snapshot.isDragging || snapshot.isDropAnimating}
           role="tab"
-          tabIndex={active ? 0 : -1}
+          tabIndex={
+            activeSlideOrFrameId ? (active ? 0 : -1) : slideIndex === 0 ? 0 : -1
+          }
           value={slideId}
           aria-labelledby={titleId}
           aria-describedby={descriptionId}

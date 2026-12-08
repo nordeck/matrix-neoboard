@@ -19,10 +19,7 @@ import { Box } from '@mui/material';
 import { forwardRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { isInfiniteCanvasMode } from '../../lib';
-import {
-  useActiveSlideOrFrame,
-  useWhiteboardSlideOrFrameIds,
-} from '../../state';
+import { useWhiteboardSlideOrFrameIds } from '../../state';
 import { SlideListItem } from './SlideListItem';
 import { SlidesDragDropContext } from './SlidesDragDropContext';
 import { StrictModeDroppable } from './StrictModeDroppable';
@@ -30,7 +27,6 @@ import { StrictModeDroppable } from './StrictModeDroppable';
 export function SlideList() {
   const { t } = useTranslation('neoboard');
   const slideOrFrameIds = useWhiteboardSlideOrFrameIds();
-  const { activeId } = useActiveSlideOrFrame();
 
   const slideListTitle = isInfiniteCanvasMode()
     ? t('slideOverviewBar.frameListTitle', 'Frames')
@@ -48,7 +44,6 @@ export function SlideList() {
           >
             {slideOrFrameIds.map((slideOrFrameId, index) => (
               <SlideListItem
-                active={slideOrFrameId === activeId}
                 key={slideOrFrameId}
                 slideId={slideOrFrameId}
                 slideIndex={index}
