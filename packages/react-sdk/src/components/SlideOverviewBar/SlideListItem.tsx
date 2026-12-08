@@ -21,7 +21,12 @@ import { unstable_useId as useId, visuallyHidden } from '@mui/utils';
 import { Draggable } from 'react-beautiful-dnd';
 import { useTranslation } from 'react-i18next';
 import { isInfiniteCanvasMode } from '../../lib';
-import { SlideProvider, useActiveSlide, useSlideIsLocked } from '../../state';
+import {
+  SlideProvider,
+  useActiveSlide,
+  useActiveSlideOrFrame,
+  useSlideIsLocked,
+} from '../../state';
 import { SlidePreview } from '../Whiteboard';
 import { withContextMenu } from './withContextMenu';
 
@@ -57,6 +62,7 @@ export function SlideListItem({
   slideIndex,
   active = false,
 }: SlideListItemProps) {
+  const { activeId: activeSlideOrFrameId } = useActiveSlideOrFrame();
   const { activeSlideId } = useActiveSlide();
   const { t } = useTranslation('neoboard');
   const isLocked = useSlideIsLocked(
@@ -83,7 +89,9 @@ export function SlideListItem({
           // https://github.com/mui/material-ui/issues/36800
           disabled={snapshot.isDragging || snapshot.isDropAnimating}
           role="tab"
-          tabIndex={active ? 0 : -1}
+          tabIndex={
+            activeSlideOrFrameId ? (active ? 0 : -1) : slideIndex === 0 ? 0 : -1
+          }
           value={slideId}
           aria-labelledby={titleId}
           aria-describedby={descriptionId}

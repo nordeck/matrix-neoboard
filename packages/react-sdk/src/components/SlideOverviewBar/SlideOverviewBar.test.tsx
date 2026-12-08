@@ -590,6 +590,21 @@ describe('<SideOverviewBar/>', () => {
     expect(thirdTab).toHaveAttribute('aria-selected', 'true');
     expect(thirdTab).toHaveFocus();
   });
+
+  it('should make the first frame focusable if no frame is active', async () => {
+    vi.mocked(getEnvironment).mockImplementation((name, defaultValue) =>
+      name === 'REACT_APP_INFINITE_CANVAS' ? 'true' : defaultValue,
+    );
+
+    render(<SlideOverviewBar />, { wrapper: Wrapper });
+
+    const tabList = await screen.findByRole('tablist', { name: 'Frames' });
+    const tabs = within(tabList).getAllByRole('tab');
+
+    expect(tabs[0]).toHaveAttribute('tabindex', '0');
+    expect(tabs[1]).toHaveAttribute('tabindex', '-1');
+    expect(tabs[2]).toHaveAttribute('tabindex', '-1');
+  });
 });
 
 async function waitForAnnouncement(

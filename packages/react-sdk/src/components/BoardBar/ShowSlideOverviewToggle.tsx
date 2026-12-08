@@ -18,7 +18,10 @@ import { TFunction } from 'i18next';
 import { useCallback } from 'react';
 import { useTranslation } from 'react-i18next';
 import { isInfiniteCanvasMode } from '../../lib';
-import { useWhiteboardSlideOrFrameIds } from '../../state';
+import {
+  useActiveWhiteboardInstance,
+  useWhiteboardSlideOrFrameIds,
+} from '../../state';
 import { useLayoutState } from '../Layout';
 import { ToolbarToggle } from '../common/Toolbar';
 import { SidebarLeftIcon } from '../icons/SidebarLeftIcon';
@@ -27,14 +30,19 @@ export function ShowSlideOverviewToggle() {
   const { t } = useTranslation('neoboard');
   const { isSlideOverviewVisible, setSlideOverviewVisible } = useLayoutState();
   const slideOrFrameIds = useWhiteboardSlideOrFrameIds();
+  const whiteboardInstance = useActiveWhiteboardInstance();
 
   const title = getTitle(isSlideOverviewVisible, slideOrFrameIds, t);
 
   const handleVisibilityChange = useCallback(
     (_: unknown, checked: boolean) => {
       setSlideOverviewVisible(checked);
+      // clear active frame if the frame overview gets hidden to allow ctrl+a select every element on the board
+      if (isInfiniteCanvasMode() && !checked) {
+        whiteboardInstance.setActiveFrameElementId(undefined);
+      }
     },
-    [setSlideOverviewVisible],
+    [setSlideOverviewVisible, whiteboardInstance],
   );
   return (
     <ToolbarToggle
