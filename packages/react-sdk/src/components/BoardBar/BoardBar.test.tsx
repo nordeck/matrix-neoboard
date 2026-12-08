@@ -228,6 +228,37 @@ describe('<BoardBar/>', () => {
     ).toBeInTheDocument();
   });
 
+  it('should clear the active frame when the frame overview gets hidden', async () => {
+    vi.mocked(getEnvironment).mockImplementation((name, defaultValue) =>
+      name === 'REACT_APP_INFINITE_CANVAS' ? 'true' : defaultValue,
+    );
+
+    const frameId = activeSlide.addElement(mockFrameElement());
+    activeWhiteboard.setActiveFrameElementId(frameId);
+
+    render(<BoardBar />, { wrapper: Wrapper });
+
+    const toolbar = screen.getByRole('toolbar', { name: 'Board' });
+
+    // opening the frame overview keeps the active frame
+    await userEvent.click(
+      within(toolbar).getByRole('checkbox', {
+        name: 'Open frame overview',
+        checked: false,
+      }),
+    );
+    expect(activeWhiteboard.getActiveFrameElementId()).toBe(frameId);
+
+    // hiding the frame overview clears the active frame
+    await userEvent.click(
+      within(toolbar).getByRole('checkbox', {
+        name: 'Close frame overview',
+        checked: true,
+      }),
+    );
+    expect(activeWhiteboard.getActiveFrameElementId()).toBeUndefined();
+  });
+
   it('should open the settings menu', async () => {
     render(<BoardBar />, { wrapper: Wrapper });
 
