@@ -148,8 +148,21 @@ export function GuidedTour({ disabled }: GuidedTourProps) {
       placement: 'top' as const,
     },
     {
-      target: '[data-guided-tour-target="header"]',
-      title: t('guidedTour.header.title', 'Board & sharing'),
+      target: '[data-guided-tour-target="header-title"]',
+      title: t('guidedTour.headerTitle.title', 'Board name'),
+      content: (
+        <Trans i18nKey="guidedTour.headerTitle.content" ns="neoboard">
+          <p>
+            You can rename your board by clicking its name, if you have the
+            permission to do so.
+          </p>
+        </Trans>
+      ),
+      disableBeacon: true,
+    },
+    {
+      target: '[data-guided-tour-target="header-menu"]',
+      title: t('guidedTour.headerMenu.title', 'Account & sharing'),
       content: (
         <Trans i18nKey="guidedTour.headerMenu.content" ns="neoboard">
           <p>
@@ -223,7 +236,6 @@ export function GuidedTour({ disabled }: GuidedTourProps) {
   }
 
   if (!embedded) {
-    // the header is only rendered by the standalone app
     guidedTourSteps = guidedTourSteps.filter(
       (step) =>
         step.target !== '[data-guided-tour-target="header-title"]' &&
