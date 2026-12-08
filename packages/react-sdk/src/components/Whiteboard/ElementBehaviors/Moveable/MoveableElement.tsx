@@ -69,12 +69,15 @@ const DraggableGroup = styled('g')({});
 export type MoveableElementProps = PropsWithChildren<{
   elementId?: string;
   elements?: Elements;
+  /** When true, prevents panning the canvas because pen is performing a drag select. */
+  isPenOnUnselectedFrameRef?: RefObject<boolean>;
 }>;
 
 export function MoveableElement({
   children,
   elementId,
   elements = {},
+  isPenOnUnselectedFrameRef,
 }: MoveableElementProps) {
   const { isShowGrid, isPinchZooming } = useLayoutState();
   const isDragging = useRef<boolean>(false);
@@ -177,6 +180,9 @@ export function MoveableElement({
           return;
         }
 
+        // don't apply translation if drag select is being performed by a pen over a frame
+        if (isPenOnUnselectedFrameRef?.current) return;
+
         updateTranslation(data.deltaX * scale, data.deltaY * scale);
       } else {
         // If an element started receiving move events when nothing has been selected,
@@ -254,6 +260,7 @@ export function MoveableElement({
       presentationState,
       isPinchZooming,
       elementId,
+      isPenOnUnselectedFrameRef,
     ],
   );
 

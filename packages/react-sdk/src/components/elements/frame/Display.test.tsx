@@ -27,12 +27,14 @@ import { FrameElement, Point, WhiteboardSlideInstance } from '../../../state';
 import { ActiveTool, LayoutStateProvider, useLayoutState } from '../../Layout';
 import { useSvgScaleContext } from '../../Whiteboard';
 import { SvgCanvas } from '../../Whiteboard/SvgCanvas';
-import * as svgUtils from '../../Whiteboard/SvgCanvas/utils';
 import { SvgScaleContextType } from '../../Whiteboard/SvgScaleContext';
 import FrameDisplay from './Display';
 
-// Mock to avoid SVG native functions not available in the test context
-vi.mock('../../Whiteboard/SvgCanvas/utils');
+// pass the client position through, so the tests can tell which position was converted
+vi.mock('../../Whiteboard/SvgCanvas/utils', async () => ({
+  ...(await vi.importActual('../../Whiteboard/SvgCanvas/utils')),
+  calculateSvgCoords: (position: Point) => position,
+}));
 
 describe('<FrameDisplay />', () => {
   let widgetApi: MockedWidgetApi;
@@ -121,6 +123,7 @@ describe('<FrameDisplay />', () => {
   describe('drag select', () => {
     let frameElement: FrameElement;
     let frameId: string;
+    let commonProps: FrameElement & { elementId: string; readOnly: boolean };
 
     beforeEach(() => {
       frameElement = mockFrameElement({
@@ -132,54 +135,16 @@ describe('<FrameDisplay />', () => {
       // adding an element selects it
       activeSlide.setActiveElementId(undefined);
 
-      vi.mocked(svgUtils.calculateSvgCoords).mockReturnValue({ x: 60, y: 60 });
+      commonProps = { elementId: frameId, readOnly: false, ...frameElement };
     });
-
-    function renderFrame(active: boolean) {
-      render(
-        <FrameDisplay
-          elementId={frameId}
-          active={active}
-          readOnly={false}
-          {...frameElement}
-        />,
-        { wrapper: Wrapper },
-      );
-    }
-
-    function getFrame() {
-      return screen.getByTestId(`element-frame-${frameId}`);
-    }
-
-    function pressAndMove(
-      element: HTMLElement,
-      pointerType: 'mouse' | 'pen' | 'touch',
-      clientXY: Point = { x: 60, y: 60 },
-      delta: Point = { x: 5, y: 5 },
-    ) {
-      fireEvent.pointerDown(element, {
-        isPrimary: true,
-        pointerType,
-        button: 0,
-        buttons: 1,
-        clientX: clientXY.x,
-        clientY: clientXY.y,
-      });
-      fireEvent.pointerMove(element, {
-        isPrimary: true,
-        pointerType,
-        button: -1,
-        buttons: 1,
-        clientX: clientXY.x + delta.x,
-        clientY: clientXY.y + delta.y,
-      });
-    }
 
     it.each(['mouse', 'pen'] as const)(
       'should start the drag select with %s above an unselected frame',
       (pointerType) => {
-        renderFrame(false);
-        const frame = getFrame();
+        render(<FrameDisplay {...commonProps} active={false} />, {
+          wrapper: Wrapper,
+        });
+        const frame = screen.getByTestId(`element-frame-${frameId}`);
 
         pressAndMove(frame, pointerType);
 
@@ -191,8 +156,10 @@ describe('<FrameDisplay />', () => {
       'should not start the drag select with %s above a selected frame',
       (pointerType) => {
         activeSlide.setActiveElementIds([frameId]);
-        renderFrame(true);
-        const frame = getFrame();
+        render(<FrameDisplay {...commonProps} active={true} />, {
+          wrapper: Wrapper,
+        });
+        const frame = screen.getByTestId(`element-frame-${frameId}`);
 
         pressAndMove(frame, pointerType);
 
@@ -202,8 +169,10 @@ describe('<FrameDisplay />', () => {
     );
 
     it('should not start the drag select with a touch above an unselected frame', () => {
-      renderFrame(false);
-      const frame = getFrame();
+      render(<FrameDisplay {...commonProps} active={false} />, {
+        wrapper: Wrapper,
+      });
+      const frame = screen.getByTestId(`element-frame-${frameId}`);
 
       pressAndMove(frame, 'touch');
 
@@ -212,17 +181,21 @@ describe('<FrameDisplay />', () => {
     });
 
     it('should not start the drag select on small movements', () => {
-      renderFrame(false);
-      const frame = getFrame();
+      render(<FrameDisplay {...commonProps} active={false} />, {
+        wrapper: Wrapper,
+      });
+      const frame = screen.getByTestId(`element-frame-${frameId}`);
 
       pressAndMove(frame, 'mouse', { x: 60, y: 60 }, { x: 1, y: 1 });
 
       expect(dragSelectStartCoords).toBeUndefined();
     });
 
-    it('should not pan and drag select at the same time when using pen', () => {
-      renderFrame(false);
-      const frame = getFrame();
+    it('should not pan the canvas during drag select', () => {
+      render(<FrameDisplay {...commonProps} active={false} />, {
+        wrapper: Wrapper,
+      });
+      const frame = screen.getByTestId(`element-frame-${frameId}`);
       const initialTranslation = svgScaleContextState.translation;
 
       // Like a browser, fire each pointer event followed by its compatibility
@@ -258,7 +231,7 @@ describe('<FrameDisplay />', () => {
       });
 
       // the pen started a drag select
-      expect(dragSelectStartCoords).toEqual({ x: 60, y: 60 });
+      expect(dragSelectStartCoords).toEqual({ x: 600, y: 600 });
 
       fireEvent.pointerUp(frame, {
         isPrimary: true,
@@ -274,25 +247,26 @@ describe('<FrameDisplay />', () => {
         changedTouches: [{ identifier: 0, clientX: 700, clientY: 750 }],
       });
 
-      // pan and drag select should not happen at the same time
+      // pan should not happen
       expect(svgScaleContextState.translation).toEqual(initialTranslation);
     });
 
     it('should start the drag select from the position the pointer was pressed at', () => {
-      renderFrame(false);
-      const frame = getFrame();
+      render(<FrameDisplay {...commonProps} active={false} />, {
+        wrapper: Wrapper,
+      });
+      const frame = screen.getByTestId(`element-frame-${frameId}`);
 
-      pressAndMove(frame, 'mouse');
+      pressAndMove(frame, 'mouse', { x: 30, y: 40 }, { x: 20, y: 30 });
 
-      expect(svgUtils.calculateSvgCoords).toHaveBeenLastCalledWith(
-        { x: 60, y: 60 },
-        expect.anything(),
-      );
+      expect(dragSelectStartCoords).toEqual({ x: 30, y: 40 });
     });
 
     it('should not start the drag select if the pointer was not pressed initially above the frame', () => {
-      renderFrame(false);
-      const frame = getFrame();
+      render(<FrameDisplay {...commonProps} active={false} />, {
+        wrapper: Wrapper,
+      });
+      const frame = screen.getByTestId(`element-frame-${frameId}`);
 
       // assume the pointer was pressed outside of frame and then moved over the frame (dragSelectStartPositionRef unset)
       fireEvent.pointerMove(frame, {
@@ -308,8 +282,10 @@ describe('<FrameDisplay />', () => {
     });
 
     it('should not start the drag select just by receiving pointerMove after drag select was released', () => {
-      renderFrame(false);
-      const frame = getFrame();
+      render(<FrameDisplay {...commonProps} active={false} />, {
+        wrapper: Wrapper,
+      });
+      const frame = screen.getByTestId(`element-frame-${frameId}`);
 
       fireEvent.pointerDown(frame, {
         isPrimary: true,
@@ -343,8 +319,10 @@ describe('<FrameDisplay />', () => {
     });
 
     it('should not start the drag select once a move (without the left button) cancelled it', () => {
-      renderFrame(false);
-      const frame = getFrame();
+      render(<FrameDisplay {...commonProps} active={false} />, {
+        wrapper: Wrapper,
+      });
+      const frame = screen.getByTestId(`element-frame-${frameId}`);
 
       fireEvent.pointerDown(frame, {
         isPrimary: true,
@@ -379,8 +357,10 @@ describe('<FrameDisplay />', () => {
     });
 
     it('should not block a finger from panning right after drag select', () => {
-      renderFrame(false);
-      const frame = getFrame();
+      render(<FrameDisplay {...commonProps} active={false} />, {
+        wrapper: Wrapper,
+      });
+      const frame = screen.getByTestId(`element-frame-${frameId}`);
 
       // Pen gesture follows the drag-select route.
       pressAndMove(frame, 'pen', { x: 600, y: 600 }, { x: 100, y: 150 });
@@ -392,7 +372,7 @@ describe('<FrameDisplay />', () => {
         clientX: 700,
         clientY: 750,
       });
-      expect(dragSelectStartCoords).toEqual({ x: 60, y: 60 });
+      expect(dragSelectStartCoords).toEqual({ x: 600, y: 600 });
       expect(svgScaleContextState.translation).toEqual({ x: 0, y: 0 });
       // DragSelect layer clears the start coords
       act(() => setDragSelectStartCoords(undefined));
@@ -435,9 +415,11 @@ describe('<FrameDisplay />', () => {
       expect(svgScaleContextState.translation).toEqual({ x: 100, y: 150 });
     });
 
-    it('should not start the drag select if a second pointer is pressed during the gesture', () => {
-      renderFrame(false);
-      const frame = getFrame();
+    it('should not start the drag select if a non primary pointer is down', () => {
+      render(<FrameDisplay {...commonProps} active={false} />, {
+        wrapper: Wrapper,
+      });
+      const frame = screen.getByTestId(`element-frame-${frameId}`);
 
       fireEvent.pointerDown(frame, {
         isPrimary: true,
@@ -447,9 +429,102 @@ describe('<FrameDisplay />', () => {
         clientX: 60,
         clientY: 60,
       });
-      // A second pointer (finger) is pressed while the pen is down.
+
+      // A second pointer (another pen/stylus) touches while the primary pen is down.
       fireEvent.pointerDown(frame, {
         isPrimary: false,
+        pointerType: 'pen',
+        button: 0,
+        buttons: 1,
+        clientX: 300,
+        clientY: 300,
+      });
+      fireEvent.pointerMove(frame, {
+        isPrimary: true,
+        pointerType: 'pen',
+        button: -1,
+        buttons: 1,
+        clientX: 100,
+        clientY: 100,
+      });
+
+      expect(dragSelectStartCoords).toBeUndefined();
+    });
+
+    it('should not let a non primary pointer unblock the canvas pan of the primary pen', () => {
+      render(<FrameDisplay {...commonProps} active={false} />, {
+        wrapper: Wrapper,
+      });
+      const frame = screen.getByTestId(`element-frame-${frameId}`);
+      const initialTranslation = svgScaleContextState.translation;
+
+      fireEvent.pointerDown(frame, {
+        isPrimary: true,
+        pointerType: 'pen',
+        button: 0,
+        buttons: 1,
+        clientX: 600,
+        clientY: 600,
+      });
+      fireEvent.touchStart(frame, {
+        touches: [{ identifier: 0, clientX: 600, clientY: 600 }],
+        targetTouches: [{ identifier: 0, clientX: 600, clientY: 600 }],
+        changedTouches: [{ identifier: 0, clientX: 600, clientY: 600 }],
+      });
+
+      // A second pointer is pressed while the primary pen is down.
+      // It must not reset the per-gesture pen state of the primary pen.
+      fireEvent.pointerDown(frame, {
+        isPrimary: false,
+        pointerType: 'pen',
+        button: 0,
+        buttons: 1,
+        clientX: 300,
+        clientY: 300,
+      });
+
+      fireEvent.pointerMove(frame, {
+        isPrimary: true,
+        pointerType: 'pen',
+        button: -1,
+        buttons: 1,
+        clientX: 700,
+        clientY: 750,
+      });
+      fireEvent.touchMove(frame, {
+        touches: [{ identifier: 0, clientX: 700, clientY: 750 }],
+        targetTouches: [{ identifier: 0, clientX: 700, clientY: 750 }],
+        changedTouches: [{ identifier: 0, clientX: 700, clientY: 750 }],
+      });
+      fireEvent.touchEnd(frame, {
+        touches: [],
+        targetTouches: [],
+        changedTouches: [{ identifier: 0, clientX: 700, clientY: 750 }],
+      });
+
+      // gesture results with no drag select and no pan
+      expect(dragSelectStartCoords).toBeUndefined();
+      expect(svgScaleContextState.translation).toEqual(initialTranslation);
+    });
+
+    it('should not start the drag select if 2 primary pointers are pressed during the gesture', () => {
+      render(<FrameDisplay {...commonProps} active={false} />, {
+        wrapper: Wrapper,
+      });
+      const frame = screen.getByTestId(`element-frame-${frameId}`);
+
+      fireEvent.pointerDown(frame, {
+        isPrimary: true,
+        pointerType: 'pen',
+        button: 0,
+        buttons: 1,
+        clientX: 60,
+        clientY: 60,
+      });
+
+      // A second primary pointer type (touch) is pressed while the pen is down.
+      fireEvent.pointerDown(frame, {
+        isPrimary: true,
         pointerType: 'touch',
         button: 0,
         buttons: 1,
@@ -469,8 +544,10 @@ describe('<FrameDisplay />', () => {
     });
 
     it('should not start the drag select from a previous gesture whose pointer up was missed', () => {
-      renderFrame(false);
-      const frame = getFrame();
+      render(<FrameDisplay {...commonProps} active={false} />, {
+        wrapper: Wrapper,
+      });
+      const frame = screen.getByTestId(`element-frame-${frameId}`);
 
       // The pointer is pressed above the frame, but released outside of it,
       // the frame never receives the pointer up.
@@ -508,8 +585,10 @@ describe('<FrameDisplay />', () => {
     });
 
     it('should not start the drag select if another tool than select is active', () => {
-      renderFrame(false);
-      const frame = getFrame();
+      render(<FrameDisplay {...commonProps} active={false} />, {
+        wrapper: Wrapper,
+      });
+      const frame = screen.getByTestId(`element-frame-${frameId}`);
 
       act(() => setActiveTool('rectangle'));
       pressAndMove(frame, 'mouse');
@@ -518,8 +597,10 @@ describe('<FrameDisplay />', () => {
     });
 
     it('should start the drag select only once per gesture', () => {
-      renderFrame(false);
-      const frame = getFrame();
+      render(<FrameDisplay {...commonProps} active={false} />, {
+        wrapper: Wrapper,
+      });
+      const frame = screen.getByTestId(`element-frame-${frameId}`);
 
       pressAndMove(frame, 'mouse');
       expect(dragSelectStartCoords).toEqual({ x: 60, y: 60 });
@@ -541,3 +622,27 @@ describe('<FrameDisplay />', () => {
     });
   });
 });
+
+function pressAndMove(
+  element: HTMLElement,
+  pointerType: 'mouse' | 'pen' | 'touch',
+  clientXY: Point = { x: 60, y: 60 },
+  delta: Point = { x: 5, y: 5 },
+) {
+  fireEvent.pointerDown(element, {
+    isPrimary: true,
+    pointerType,
+    button: 0,
+    buttons: 1,
+    clientX: clientXY.x,
+    clientY: clientXY.y,
+  });
+  fireEvent.pointerMove(element, {
+    isPrimary: true,
+    pointerType,
+    button: -1,
+    buttons: 1,
+    clientX: clientXY.x + delta.x,
+    clientY: clientXY.y + delta.y,
+  });
+}

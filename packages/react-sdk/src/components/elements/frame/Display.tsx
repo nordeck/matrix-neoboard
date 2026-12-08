@@ -16,9 +16,9 @@
 
 import { useTheme } from '@mui/material';
 import React, {
+  MutableRefObject,
   PointerEvent,
   PropsWithChildren,
-  TouchEvent,
   useCallback,
   useRef,
 } from 'react';
@@ -68,19 +68,30 @@ const FrameDisplay: React.FC<DisplayProps> = ({
     </g>
   );
 
+  // Remember whether the gesture is performed by a pen on an unselected frame,
+  // the DraggableCore (MoveableElement) can't tell a pen and a finger apart.
+  const isPenOnUnselectedFrameRef = useRef(false);
+
   if (readOnly) {
     return renderedChild;
   }
 
   return (
-    <FrameDragSelect elementId={elementId}>
+    <FrameDragSelect
+      elementId={elementId}
+      isPenOnUnselectedFrameRef={isPenOnUnselectedFrameRef}
+    >
       <SelectableElement
         active={active}
         readOnly={readOnly}
         elementId={elementId}
         isFrameElement={true}
       >
-        <MoveableElement elementId={elementId} elements={elements}>
+        <MoveableElement
+          elementId={elementId}
+          elements={elements}
+          isPenOnUnselectedFrameRef={isPenOnUnselectedFrameRef}
+        >
           <ElementContextMenu
             elementId={elementId}
             activeElementIds={activeElementIds}
@@ -103,7 +114,11 @@ export default React.memo(FrameDisplay);
 function FrameDragSelect({
   elementId,
   children,
-}: PropsWithChildren<{ elementId: string }>) {
+  isPenOnUnselectedFrameRef,
+}: PropsWithChildren<{
+  elementId: string;
+  isPenOnUnselectedFrameRef: MutableRefObject<boolean>;
+}>) {
   const slideInstance = useWhiteboardSlideInstance();
   const { activeTool, setDragSelectStartCoords } = useLayoutState();
   const { calculateSvgCoords } = useSvgCanvasContext();
@@ -111,46 +126,43 @@ function FrameDragSelect({
 
   const dragSelectStartPositionRef = useRef<Point>();
 
-  // Remember whether the gesture is performed by a pen on an unselected frame,
-  // the DraggableCore can't tell a pen and a finger apart.
-  const isPenOnUnselectedFrameRef = useRef(false);
-
   const handlePointerDownCapture = useCallback(
     (event: PointerEvent) => {
-      // should not start the drag select from a previous gesture whose pointer up was missed
+      // Clear the pending drag select for every pointer gesture start.
       dragSelectStartPositionRef.current = undefined;
 
       if (!event.isPrimary) return;
 
-      // should not block a finger from panning right after drag select
+      // Only the primary pointer resets the per-gesture pen state.
+      // Should not block a finger from panning right after drag select.
       isPenOnUnselectedFrameRef.current = false;
 
-      // should not start the drag select if another tool than select is active or on touch
-      if (
-        !isInSelectionMode ||
-        event.pointerType === 'touch' ||
-        event.button !== 0
-      ) {
+      // should not start the drag select if another tool than select is active
+      if (!isInSelectionMode) {
+        return;
+      }
+
+      // only a mouse left button or a pen tip can start the drag select
+      if (event.pointerType === 'touch' || event.button !== 0) {
         return;
       }
 
       const activeElementIds = slideInstance.getActiveElementIds();
       if (activeElementIds.includes(elementId)) return;
 
+      // drag select may be allowed to start on the next pointer move
       isPenOnUnselectedFrameRef.current = event.pointerType === 'pen';
-
       dragSelectStartPositionRef.current = {
         x: event.clientX,
         y: event.clientY,
       };
     },
-    [elementId, isInSelectionMode, slideInstance],
+    [elementId, isInSelectionMode, isPenOnUnselectedFrameRef, slideInstance],
   );
 
   const handlePointerMoveCapture = useCallback(
     (event: PointerEvent) => {
       const startPosition = dragSelectStartPositionRef.current;
-
       if (!startPosition) return;
 
       // should not start the drag select once a move without the left button cancelled it
@@ -166,9 +178,9 @@ function FrameDragSelect({
         return;
       }
 
-      // should start the drag select only once per gesture
+      // Once the drag select has started, the frame's handlers are no longer involved.
+      // Pointer events will land on the drag select layer instead.
       dragSelectStartPositionRef.current = undefined;
-
       setDragSelectStartCoords(calculateSvgCoords(startPosition));
 
       if (
@@ -187,14 +199,6 @@ function FrameDragSelect({
     dragSelectStartPositionRef.current = undefined;
   }, []);
 
-  const handleTouchStartCapture = useCallback((event: TouchEvent) => {
-    if (isPenOnUnselectedFrameRef.current) {
-      // A pen performs a drag select, so don't let the frame start a drag
-      // which would pan the canvas at the same time.
-      event.stopPropagation();
-    }
-  }, []);
-
   // The handlers are registered in the capture phase, so they run before the
   // inner selectable element, which stops the propagation of pointer events to Selectable/Movable
   return (
@@ -202,7 +206,6 @@ function FrameDragSelect({
       onPointerDownCapture={handlePointerDownCapture}
       onPointerMoveCapture={handlePointerMoveCapture}
       onPointerUpCapture={handlePointerUpCapture}
-      onTouchStartCapture={handleTouchStartCapture}
     >
       {children}
     </g>
