@@ -360,6 +360,10 @@
       "title": "Das Board kann nicht angezeigt werden"
     }
   },
+  "stickerPicker": {
+    "insert": "Sticker {{name}} einfügen",
+    "packs": "Sticker-Pakete"
+  },
   "textColorPicker": {
     "title": "Wähle eine Textfarbe"
   },
@@ -383,6 +387,7 @@
     "rectangleTool": "Rechteck",
     "roundedRectangleTool": "Abgerundetes Rechteck",
     "selectTool": "Auswählen",
+    "stickerTool": "Sticker",
     "stickyNote": "Notiz",
     "textTool": "Text",
     "title": "Werkzeuge",

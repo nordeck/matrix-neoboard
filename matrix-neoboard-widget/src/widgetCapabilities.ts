@@ -27,6 +27,7 @@ import {
   ROOM_EVENT_DOCUMENT_CREATE,
   ROOM_EVENT_DOCUMENT_SNAPSHOT,
   STATE_EVENT_4143_RTC_SLOT,
+  STATE_EVENT_IMAGE_PACK,
   STATE_EVENT_ROOM_NAME,
   STATE_EVENT_WHITEBOARD,
   STATE_EVENT_WHITEBOARD_SESSIONS,
@@ -98,6 +99,10 @@ export const widgetCapabilities = [
   WidgetEventCapability.forStateEvent(
     EventDirection.Receive,
     STATE_EVENT_ROOM_NAME,
+  ),
+  WidgetEventCapability.forStateEvent(
+    EventDirection.Receive,
+    STATE_EVENT_IMAGE_PACK,
   ),
 
   WidgetEventCapability.forToDeviceEvent(
