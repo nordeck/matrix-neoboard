@@ -15,14 +15,27 @@
  */
 
 import { useTheme } from '@mui/material';
-import React from 'react';
-import { FrameElement } from '../../../state';
+import React, {
+  MutableRefObject,
+  PointerEvent,
+  PropsWithChildren,
+  useCallback,
+  useRef,
+} from 'react';
+import {
+  FrameElement,
+  isPositionClose,
+  Point,
+  useWhiteboardSlideInstance,
+} from '../../../state';
+import { useLayoutState } from '../../Layout';
 import {
   ElementContextMenu,
   MoveableElement,
   SelectableElement,
   WithExtendedSelectionProps,
 } from '../../Whiteboard';
+import { useSvgCanvasContext } from '../../Whiteboard/SvgCanvas';
 
 type DisplayProps = FrameElement & WithExtendedSelectionProps;
 
@@ -55,27 +68,146 @@ const FrameDisplay: React.FC<DisplayProps> = ({
     </g>
   );
 
+  // Remember whether the gesture is performed by a pen on an unselected frame,
+  // the DraggableCore (MoveableElement) can't tell a pen and a finger apart.
+  const isPenOnUnselectedFrameRef = useRef(false);
+
   if (readOnly) {
     return renderedChild;
   }
 
   return (
-    <SelectableElement
-      active={active}
-      readOnly={readOnly}
+    <FrameDragSelect
       elementId={elementId}
-      isFrameElement={true}
+      isPenOnUnselectedFrameRef={isPenOnUnselectedFrameRef}
     >
-      <MoveableElement elementId={elementId} elements={elements}>
-        <ElementContextMenu
+      <SelectableElement
+        active={active}
+        readOnly={readOnly}
+        elementId={elementId}
+        isFrameElement={true}
+      >
+        <MoveableElement
           elementId={elementId}
-          activeElementIds={activeElementIds}
+          elements={elements}
+          isPenOnUnselectedFrameRef={isPenOnUnselectedFrameRef}
         >
-          {renderedChild}
-        </ElementContextMenu>
-      </MoveableElement>
-    </SelectableElement>
+          <ElementContextMenu
+            elementId={elementId}
+            activeElementIds={activeElementIds}
+          >
+            {renderedChild}
+          </ElementContextMenu>
+        </MoveableElement>
+      </SelectableElement>
+    </FrameDragSelect>
   );
 };
 
 export default React.memo(FrameDisplay);
+
+/**
+ * Wrapper component that allows starting a drag select above an unselected frame (like on the empty
+ * canvas area) with the mouse left button or a pen.
+ * Can't have  this in FrameDisplay directly because useLayoutState hook can't be used in SlidePreview (readOnly condition).
+ */
+function FrameDragSelect({
+  elementId,
+  children,
+  isPenOnUnselectedFrameRef,
+}: PropsWithChildren<{
+  elementId: string;
+  isPenOnUnselectedFrameRef: MutableRefObject<boolean>;
+}>) {
+  const slideInstance = useWhiteboardSlideInstance();
+  const { activeTool, setDragSelectStartCoords } = useLayoutState();
+  const { calculateSvgCoords } = useSvgCanvasContext();
+  const isInSelectionMode = activeTool === 'select';
+
+  const dragSelectStartPositionRef = useRef<Point>();
+
+  const handlePointerDownCapture = useCallback(
+    (event: PointerEvent) => {
+      // Clear the pending drag select for every pointer gesture start.
+      dragSelectStartPositionRef.current = undefined;
+
+      if (!event.isPrimary) return;
+
+      // Only the primary pointer resets the per-gesture pen state.
+      // Should not block a finger from panning right after drag select.
+      isPenOnUnselectedFrameRef.current = false;
+
+      // should not start the drag select if another tool than select is active
+      if (!isInSelectionMode) {
+        return;
+      }
+
+      // only a mouse left button or a pen tip can start the drag select
+      if (event.pointerType === 'touch' || event.button !== 0) {
+        return;
+      }
+
+      const activeElementIds = slideInstance.getActiveElementIds();
+      if (activeElementIds.includes(elementId)) return;
+
+      // drag select may be allowed to start on the next pointer move
+      isPenOnUnselectedFrameRef.current = event.pointerType === 'pen';
+      dragSelectStartPositionRef.current = {
+        x: event.clientX,
+        y: event.clientY,
+      };
+    },
+    [elementId, isInSelectionMode, isPenOnUnselectedFrameRef, slideInstance],
+  );
+
+  const handlePointerMoveCapture = useCallback(
+    (event: PointerEvent) => {
+      const startPosition = dragSelectStartPositionRef.current;
+      if (!startPosition) return;
+
+      // should not start the drag select once a move without the left button cancelled it
+      if (event.buttons !== 1) {
+        dragSelectStartPositionRef.current = undefined;
+        return;
+      }
+
+      // Ignore small movements
+      if (
+        isPositionClose(startPosition, { x: event.clientX, y: event.clientY })
+      ) {
+        return;
+      }
+
+      // Once the drag select has started, the frame's handlers are no longer involved.
+      // Pointer events will land on the drag select layer instead.
+      dragSelectStartPositionRef.current = undefined;
+      setDragSelectStartCoords(calculateSvgCoords(startPosition));
+
+      if (
+        event.pointerType === 'pen' &&
+        event.target instanceof Element &&
+        event.target.hasPointerCapture(event.pointerId)
+      ) {
+        // release the event capture, or the drag select layer won't get pointer move events
+        event.target.releasePointerCapture(event.pointerId);
+      }
+    },
+    [calculateSvgCoords, setDragSelectStartCoords],
+  );
+
+  const handlePointerUpCapture = useCallback(() => {
+    dragSelectStartPositionRef.current = undefined;
+  }, []);
+
+  // The handlers are registered in the capture phase, so they run before the
+  // inner selectable element, which stops the propagation of pointer events to Selectable/Movable
+  return (
+    <g
+      onPointerDownCapture={handlePointerDownCapture}
+      onPointerMoveCapture={handlePointerMoveCapture}
+      onPointerUpCapture={handlePointerUpCapture}
+    >
+      {children}
+    </g>
+  );
+}
