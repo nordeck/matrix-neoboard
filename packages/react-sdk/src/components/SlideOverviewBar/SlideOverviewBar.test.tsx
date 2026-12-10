@@ -477,6 +477,57 @@ describe('<SideOverviewBar/>', () => {
     expect(secondTab).toHaveFocus();
   });
 
+  it('should refocus the active frame when clicking it', async () => {
+    vi.mocked(getEnvironment).mockImplementation((name, defaultValue) =>
+      name === 'REACT_APP_INFINITE_CANVAS' ? 'true' : defaultValue,
+    );
+    const whiteboardInstance = whiteboardManager.getActiveWhiteboardInstance()!;
+
+    render(<SlideOverviewBar />, { wrapper: Wrapper });
+
+    const tab = await screen.findByRole('tab', { name: 'Frame 2' });
+    await userEvent.click(tab);
+    expect(tab).toHaveAttribute('aria-selected', 'true');
+
+    const activeFrameIds: (string | undefined)[] = [];
+    const subscription = whiteboardInstance
+      .observeActiveFrameElementId()
+      .subscribe((id) => activeFrameIds.push(id));
+
+    await userEvent.click(tab);
+    subscription.unsubscribe();
+
+    // The active frame is reset and set again, so the focus moves to it
+    expect(activeFrameIds).toEqual(['frame-1', undefined, 'frame-1']);
+    expect(tab).toHaveAttribute('aria-selected', 'true');
+  });
+
+  it('should refocus the active frame when pressing space on it', async () => {
+    vi.mocked(getEnvironment).mockImplementation((name, defaultValue) =>
+      name === 'REACT_APP_INFINITE_CANVAS' ? 'true' : defaultValue,
+    );
+    const whiteboardInstance = whiteboardManager.getActiveWhiteboardInstance()!;
+
+    render(<SlideOverviewBar />, { wrapper: Wrapper });
+
+    const tab = await screen.findByRole('tab', { name: 'Frame 2' });
+    await userEvent.click(tab);
+    expect(tab).toHaveAttribute('aria-selected', 'true');
+    expect(tab).toHaveFocus();
+
+    const activeFrameIds: (string | undefined)[] = [];
+    const subscription = whiteboardInstance
+      .observeActiveFrameElementId()
+      .subscribe((id) => activeFrameIds.push(id));
+
+    await userEvent.keyboard('[Space]');
+    subscription.unsubscribe();
+
+    // The active frame is reset and set again, so the canvas moves to it
+    expect(activeFrameIds).toEqual(['frame-1', undefined, 'frame-1']);
+    expect(tab).toHaveAttribute('aria-selected', 'true');
+  });
+
   it('should reorder slides via keyboard', async () => {
     const { baseElement } = render(<SlideOverviewBar />, { wrapper: Wrapper });
 
