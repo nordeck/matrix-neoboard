@@ -18,10 +18,17 @@ import { Tab } from '@mui/base';
 import LockOutlinedIcon from '@mui/icons-material/LockOutlined';
 import { alpha, Stack, styled, Tooltip, Typography } from '@mui/material';
 import { unstable_useId as useId, visuallyHidden } from '@mui/utils';
+import { useCallback } from 'react';
 import { Draggable } from 'react-beautiful-dnd';
+import { flushSync } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { isInfiniteCanvasMode } from '../../lib';
-import { SlideProvider, useActiveSlide, useSlideIsLocked } from '../../state';
+import {
+  SlideProvider,
+  useActiveSlide,
+  useActiveWhiteboardInstance,
+  useSlideIsLocked,
+} from '../../state';
 import { SlidePreview } from '../Whiteboard';
 import { withContextMenu } from './withContextMenu';
 
@@ -66,6 +73,17 @@ export function SlideListItem({
   const titleId = useId();
   const descriptionId = useId();
 
+  const whiteboardInstance = useActiveWhiteboardInstance();
+
+  const handleClick = useCallback(() => {
+    if (isInfiniteCanvasMode() && active) {
+      // can't call moveToPositionAndScale from useSvgScaleContext, so we rely on SvgCanvas effects to trigger on
+      // "active -> undefined (force state update) -> active" and refocus the frame
+      flushSync(() => whiteboardInstance.setActiveFrameElementId(undefined));
+      whiteboardInstance.setActiveFrameElementId(slideId);
+    }
+  }, [active, slideId, whiteboardInstance]);
+
   return (
     <Draggable
       draggableId={slideId}
@@ -75,6 +93,8 @@ export function SlideListItem({
       {(provided, snapshot) => (
         <TabWithContextMenu
           slots={{ root: 'div' }}
+          // Tab's onClick won't work, so pass it to the root slot instead (will also handle Space/Enter)
+          slotProps={{ root: { onClick: handleClick } }}
           innerRef={provided.innerRef}
           {...provided.draggableProps}
           {...provided.dragHandleProps}
