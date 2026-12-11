@@ -1,5 +1,19 @@
 # @nordeck/matrix-neoboard-widget
 
+## 3.1.0
+
+### Minor Changes
+
+- 62ebdf1: Enable drag selection at any free space inside of a frame the same way it works in the empty area outside of frames.
+
+### Patch Changes
+
+- 86ac429: Update `livekit-client` to 2.26.3, `js-base64` to 3.9.9, `@fontsource/noto-emoji` to 5.3.3.
+- Updated dependencies [e25796a]
+- Updated dependencies [86ac429]
+- Updated dependencies [62ebdf1]
+  - @nordeck/matrix-neoboard-react-sdk@2.3.0
+
 ## 3.0.3
 
 ### Patch Changes
