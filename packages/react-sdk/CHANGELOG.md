@@ -1,5 +1,16 @@
 # @nordeck/matrix-neoboard-react-sdk
 
+## 2.3.0
+
+### Minor Changes
+
+- e25796a: Move elements on the board with the keyboard by a specified step size and support larger step sizes using the shift key.
+- 62ebdf1: Enable drag selection at any free space inside of a frame the same way it works in the empty area outside of frames.
+
+### Patch Changes
+
+- 86ac429: Update `livekit-client` to 2.26.3, `js-base64` to 3.9.9, `@fontsource/noto-emoji` to 5.3.3.
+
 ## 2.2.0
 
 ### Minor Changes
