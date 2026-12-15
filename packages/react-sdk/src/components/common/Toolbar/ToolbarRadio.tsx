@@ -19,7 +19,13 @@ import { KeyboardEvent, useCallback, useRef } from 'react';
 import { TooltipDisabledChildWrapper } from '../TooltipDisabledChildWrapper';
 import { useToolbarItem } from './useToolbarItem';
 
-export type ToolbarRadioProps = RadioProps;
+export type ToolbarRadioProps = RadioProps & {
+  /**
+   * If true, the tooltip is not shown, e.g. while a secondary toolbar is
+   * displayed above the item. The aria-label is not affected.
+   */
+  hideTooltip?: boolean;
+};
 
 const RadioStyled = styled(Radio)(({ theme }) => ({
   borderRadius: theme.shape.borderRadius,
@@ -59,7 +65,11 @@ const RadioStyled = styled(Radio)(({ theme }) => ({
   },
 }));
 
-export function ToolbarRadio({ inputProps = {}, ...props }: ToolbarRadioProps) {
+export function ToolbarRadio({
+  inputProps = {},
+  hideTooltip = false,
+  ...props
+}: ToolbarRadioProps) {
   const { additionalProps } = useToolbarItem();
 
   const ref = useRef<HTMLInputElement>(null);
@@ -74,7 +84,7 @@ export function ToolbarRadio({ inputProps = {}, ...props }: ToolbarRadioProps) {
   }, []);
 
   return (
-    <Tooltip title={inputProps['aria-label']}>
+    <Tooltip title={hideTooltip ? '' : inputProps['aria-label']}>
       {/* Wrap in span to allow tooltips on disabled button */}
       <TooltipDisabledChildWrapper>
         <RadioStyled

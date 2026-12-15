@@ -119,6 +119,11 @@ export function ToolsBar() {
       },
     ];
 
+  // Tools that display a secondary toolbar while they are active
+  const secondaryToolbars: Partial<Record<ActiveTool, ReactElement>> = {
+    pen: <PenToolsBar />,
+  };
+
   const toolsBarTitle = t('toolsBar.title', 'Tools');
   const { getRootProps, getInputProps } = useSlideImageUpload({ noDrag: true });
 
@@ -143,18 +148,25 @@ export function ToolsBar() {
                 value={value}
                 checked={activeTool === value && !isLocked}
                 onChange={handleRadioClick}
+                // The tooltip would cover the secondary toolbar of the active tool
+                hideTooltip={
+                  value in secondaryToolbars &&
+                  activeTool === value &&
+                  !isLocked
+                }
               />
             );
 
-            // Pen tool displays a secondary toolbar when active
-            if (value === 'pen') {
+            // Some tools display a secondary toolbar when active
+            const secondaryToolbar = secondaryToolbars[value];
+            if (secondaryToolbar) {
               return (
                 <SecondaryToolbarWrapper
                   key={value}
                   item={button}
                   container={secondaryToolbarContainer}
                   secondaryToolbar={
-                    activeTool === 'pen' ? <PenToolsBar /> : undefined
+                    activeTool === value ? secondaryToolbar : undefined
                   }
                 />
               );
