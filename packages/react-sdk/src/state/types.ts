@@ -239,7 +239,10 @@ export type WhiteboardSlideInstance = {
    * @param elements - elements with relations to be added
    * @returns the IDs of the created elements, in the same order as the keys of passed elements.
    */
-  addElementsWithRelations(elements: Elements): string[];
+  addElementsWithRelations(
+    elements: Elements,
+    selectionGroups?: string[][],
+  ): string[];
   /** Remove the elements by their IDs */
   removeElements(elementIds: string[]): void;
   /**
@@ -336,6 +339,27 @@ export type WhiteboardSlideInstance = {
   setActiveElementSelectionPointerType(value: PointerType | undefined): void;
   /** Get the pointer type used to select the active element */
   getActiveElementSelectionPointerType(): PointerType | undefined;
+
+  /** Return the selection groups */
+  getSelectionGroups(): Map<string, Set<string>>;
+  /** Observe selection groups */
+  observeSelectionGroups(): Observable<Map<string, Set<string>>>;
+  /** Get selection group the element belong to, if such group exists */
+  getElementSelectionGroupId(elementId: string): string | undefined;
+  /** Get all elements from a group */
+  getSelectionGroupElementIds(groupId: string): ReadonlySet<string> | undefined;
+  /** Get all elements that share a group with provided */
+  getElementSelectionGroup(elementId: string): ReadonlySet<string> | undefined;
+  /** Return groups that elements belong to */
+  getSelectionGroupsOfElements(elementIds: string[]): string[][];
+
+  /**
+   * True if the elements (frames and unknown ids ignored) are exactly one whole
+   * selection group, i.e. toggleSelectionGroup would ungroup them.
+   */
+  isWholeSelectionGroup(elementIds: string[]): boolean;
+
+  toggleSelectionGroup(elementIds: string[]): void;
 };
 
 export type Elements<T extends Element = Element> = Record<string, T>;

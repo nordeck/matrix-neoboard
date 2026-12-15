@@ -29,12 +29,14 @@ import {
   WhiteboardDocumentVersion,
   getElement,
   getNormalizedElementIds,
+  getNormalizedSelectionGroups,
   getNormalizedSlideIds,
   getSlideLock,
 } from '../crdt';
 import { SharedMap } from '../crdt/y';
 import {
   ElementExport,
+  SlideExport,
   WhiteboardDocumentExport,
   WhiteboardFileExport,
 } from './whiteboardDocumentExport';
@@ -69,10 +71,22 @@ export async function exportWhiteboard(
           }
         }
 
-        return {
-          elements: getExportElements(elements),
+        const { selectionGroups, selectionGroupOfElement } =
+          getNormalizedSelectionGroups(doc, slideId);
+        const groupMemberIds = [...selectionGroupOfElement.keys()];
+
+        const slide: SlideExport = {
+          elements: getExportElements(elements, groupMemberIds),
           lock: getSlideLock(doc, slideId) ? {} : undefined,
         };
+
+        if (selectionGroups.size > 0) {
+          slide.selectionGroups = [...selectionGroups.values()].map((ids) => ({
+            elementIds: [...ids],
+          }));
+        }
+
+        return slide;
       }),
       // Only add files if there is at least one
       ...(files.length > 0 ? { files } : {}),
@@ -80,8 +94,11 @@ export async function exportWhiteboard(
   };
 }
 
-function getExportElements(elements: [string, Element][]): ElementExport[] {
-  const elementIdSet = new Set<string>();
+function getExportElements(
+  elements: [string, Element][],
+  groupMemberIds: string[] = [],
+): ElementExport[] {
+  const elementIdSet = new Set<string>(groupMemberIds);
 
   for (const [_, element] of elements) {
     const ids: string[] = [];

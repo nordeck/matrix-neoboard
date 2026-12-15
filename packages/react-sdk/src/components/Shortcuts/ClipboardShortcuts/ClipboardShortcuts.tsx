@@ -100,6 +100,9 @@ export function ClipboardShortcuts() {
 
       const content = serializeToClipboard({
         elements: selectedElements,
+        selectionGroups: slideInstance.getSelectionGroupsOfElements(
+          Object.keys(selectedElements),
+        ),
       });
       writeIntoClipboardData(event.clipboardData, content);
       event.preventDefault();
@@ -134,6 +137,9 @@ export function ClipboardShortcuts() {
 
       const content = serializeToClipboard({
         elements: selectedElements,
+        selectionGroups: slideInstance.getSelectionGroupsOfElements(
+          Object.keys(selectedElements),
+        ),
       });
       writeIntoClipboardData(event.clipboardData, content);
       slideInstance.removeElements(Object.keys(selectedElements));
@@ -177,7 +183,7 @@ export function ClipboardShortcuts() {
       }
 
       const content = readFromClipboardData(event.clipboardData);
-      const { elements } = deserializeFromClipboard(content);
+      const { elements, selectionGroups } = deserializeFromClipboard(content);
 
       const centerPosition =
         slideInstance.getCursorPosition() ?? viewportCanvasCenter;
@@ -229,8 +235,10 @@ export function ClipboardShortcuts() {
             }
             newElements[elementId] = newElement;
           }
-          pastedElementIds =
-            slideInstance.addElementsWithRelations(newElements);
+          pastedElementIds = slideInstance.addElementsWithRelations(
+            newElements,
+            selectionGroups,
+          );
         }
         slideInstance.setActiveElementIds(pastedElementIds);
       }

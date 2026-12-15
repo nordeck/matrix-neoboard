@@ -31,10 +31,12 @@ export type ClipboardContent = Partial<
 
 export type WhiteboardClipboardContent = {
   elements?: Elements;
+  selectionGroups?: string[][];
 };
 
 export type IncomingWhiteboardClipboardContent = {
   elements?: Element[] | Elements;
+  selectionGroups?: string[][];
 };
 
 const elementsSchema = Joi.object()
@@ -58,18 +60,22 @@ export function deserializeFromClipboard(
   content: ClipboardContent,
 ): IncomingWhiteboardClipboardContent {
   if (content['text/html']) {
-    const { elements } = deserializeFromHtml(content['text/html']);
+    const { elements, selectionGroups } = deserializeFromHtml(
+      content['text/html'],
+    );
 
     if (elements) {
-      return { elements };
+      return { elements, selectionGroups };
     }
   }
 
   if (content['text/plain']) {
-    const { elements } = deserializeFromHtml(content['text/plain']);
+    const { elements, selectionGroups } = deserializeFromHtml(
+      content['text/plain'],
+    );
 
     if (elements) {
-      return { elements };
+      return { elements, selectionGroups };
     }
 
     return deserializeFromPlainText(content['text/plain']);
@@ -150,6 +156,42 @@ export function serializeAsHtml(content: WhiteboardClipboardContent): string {
   return `<span data-meta="${HTML_METADATA_START}${encodedJson}${HTML_METADATA_END}"></span>${elementsText}`;
 }
 
+const selectionGroupsSchema = Joi.array().items(
+  Joi.array().items(Joi.string()),
+);
+
+/**
+ * Keep only usable groups: ids that exist in the pasted elements, no frames,
+ * no duplicates, each element in at most one group, at least 2 members.
+ * Returns undefined when nothing usable is left.
+ */
+function getValidSelectionGroups(
+  selectionGroups: unknown,
+  elements: Elements,
+): string[][] | undefined {
+  if (selectionGroupsSchema.validate(selectionGroups).error) {
+    return undefined;
+  }
+
+  const claimed = new Set<string>();
+  const result: string[][] = [];
+
+  for (const ids of selectionGroups as string[][]) {
+    const members = [...new Set(ids)].filter(
+      (id) =>
+        Object.hasOwn(elements, id) &&
+        elements[id].type !== 'frame' &&
+        !claimed.has(id),
+    );
+    if (members.length < 2) continue;
+
+    members.forEach((id) => claimed.add(id));
+    result.push(members);
+  }
+
+  return result.length > 0 ? result : undefined;
+}
+
 export function deserializeFromHtml(
   content: string,
 ): IncomingWhiteboardClipboardContent {
@@ -178,11 +220,16 @@ export function deserializeFromHtml(
     }
 
     if (Array.isArray(data.elements)) {
+      // array form has no element ids, so groups can't reference anything
       const elements = data.elements.filter(isValidElement);
       return { elements };
     } else if (isValidElementsObject(data.elements)) {
       const elements = data.elements;
-      return { elements };
+      const selectionGroups = getValidSelectionGroups(
+        data.selectionGroups,
+        elements,
+      );
+      return selectionGroups ? { elements, selectionGroups } : { elements };
     }
 
     return {};

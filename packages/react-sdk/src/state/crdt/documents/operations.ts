@@ -68,11 +68,194 @@ export function generateAddSlide(): [ChangeFn<WhiteboardDocument>, string] {
     const slide = new YMap<unknown>() as SharedMap<Slide>;
     slide.set('elements', new YMap());
     slide.set('elementIds', new YArray());
+    slide.set('selectionGroups', new YMap());
     doc.get('slides').set(slideId, slide);
     doc.get('slideIds').push([slideId]);
   };
 
   return [changeFn, slideId];
+}
+
+/** Returns true if the slide has a selectionGroups map. */
+export function hasSlideSelectionGroups(
+  doc: SharedMap<WhiteboardDocument>,
+  slideId: string,
+): boolean {
+  return getSlide(doc, slideId)?.has('selectionGroups') ?? false;
+}
+
+/**
+ * Initializes selectionGroups of the slide only if it's missing.
+ */
+export function generateInitializeSelectionGroup(
+  slideId: string,
+): ChangeFn<WhiteboardDocument> {
+  const changeFn = (doc: SharedMap<WhiteboardDocument>) => {
+    const slide = getSlide(doc, slideId);
+    if (!slide) {
+      throw new Error(`Slide not found: ${slideId}`);
+    }
+    if (slide.get('selectionGroups')) return;
+    slide.set('selectionGroups', new YMap());
+  };
+  return changeFn;
+}
+
+/**
+ * Removes all selection groups with given groupIds.
+ */
+export function generateCleanupSelectionGroups(
+  slideId: string,
+  groupIds: string[],
+): ChangeFn<WhiteboardDocument> {
+  const changeFn = (doc: SharedMap<WhiteboardDocument>) => {
+    const slide = getSlide(doc, slideId);
+    if (!slide) {
+      throw new Error(`Slide not found: ${slideId}`);
+    }
+
+    const groups = slide.get('selectionGroups');
+    if (!groups) {
+      throw new Error(`No selection groups in slide ${slideId}`);
+    }
+
+    groupIds.forEach((id) => {
+      groups.delete(id);
+    });
+  };
+
+  return changeFn;
+}
+
+export function generateAddSelectionGroup(
+  slideId: string,
+  elementIds: string[],
+): [ChangeFn<WhiteboardDocument>, string] {
+  const groupId = nanoid();
+
+  const changeFn = (doc: SharedMap<WhiteboardDocument>) => {
+    const slide = getSlide(doc, slideId);
+    if (!slide) {
+      throw new Error(`Slide not found: ${slideId}`);
+    }
+
+    const groups = slide.get('selectionGroups');
+    if (!groups) {
+      throw new Error(`No selection groups in slide ${slideId}`);
+    }
+
+    // create set for dedupe and fast "has" query
+    const idSet = new Set(elementIds);
+
+    // Elements may belong to their respective groups, dissolve those groups.
+    // Collect first, so we don't mutate the map while iterating it.
+    const groupIdsToDelete: string[] = [];
+    groups.forEach((elements, gid) => {
+      if (Array.isArray(elements) && elements.some((e) => idSet.has(e))) {
+        groupIdsToDelete.push(gid);
+      }
+    });
+    groupIdsToDelete.forEach((gid) => groups.delete(gid));
+
+    const uniqueIds = [...idSet];
+    groups.set(groupId, uniqueIds);
+  };
+
+  return [changeFn, groupId];
+}
+
+export function generateRemoveSelectionGroup(slideId: string, groupId: string) {
+  const changeFn = (doc: SharedMap<WhiteboardDocument>) => {
+    const slide = getSlide(doc, slideId);
+    if (!slide) {
+      throw new Error(`Slide not found: ${slideId}`);
+    }
+
+    const groups = slide.get('selectionGroups');
+    if (!groups) {
+      throw new Error(`No selection groups in slide ${slideId}`);
+    }
+
+    groups.delete(groupId);
+  };
+
+  return changeFn;
+}
+
+/**
+ * Return the ids of selection groups with fewer than 2 existing members.
+ * Works on the raw data. Values that are not a string[] (future formats)
+ * are never returned.
+ */
+export function getSmallSelectionGroupIds(
+  doc: SharedMap<WhiteboardDocument>,
+  slideId: string,
+): string[] {
+  const slide = getSlide(doc, slideId);
+  const groups = slide?.get('selectionGroups');
+  if (!slide || !groups) {
+    return [];
+  }
+
+  const elements = slide.get('elements');
+  const result: string[] = [];
+
+  groups.forEach((elementIds, groupId) => {
+    const existing = new Set(elementIds.filter((id) => elements.has(id)));
+    if (existing.size < 2) {
+      result.push(groupId);
+    }
+  });
+
+  return result;
+}
+
+/**
+ * Builds 2 way fast lookup sets in 1 pass between groups and elements
+ */
+export function getNormalizedSelectionGroups(
+  doc: SharedMap<WhiteboardDocument>,
+  slideId: string,
+): {
+  selectionGroups: Map<string, Set<string>>;
+  selectionGroupOfElement: Map<string, string>;
+} {
+  const slide = getSlide(doc, slideId);
+
+  const selectionGroups = new Map<string, Set<string>>();
+  const selectionGroupOfElement = new Map<string, string>();
+
+  if (!slide) {
+    return { selectionGroups, selectionGroupOfElement };
+  }
+
+  const groups = slide.get('selectionGroups');
+
+  if (!groups) {
+    return { selectionGroups, selectionGroupOfElement };
+  }
+
+  const elements = slide.get('elements');
+
+  // so that clients agree that element belongs to group with lowest key
+  const sortedGroups = [...groups.keys()].sort();
+
+  for (const gid of sortedGroups) {
+    const elementIds = groups.get(gid);
+    if (!Array.isArray(elementIds)) continue;
+
+    // only elements that still exist
+    const members = new Set<string>();
+    for (const id of elementIds) {
+      if (elements.has(id) && !selectionGroupOfElement.has(id)) members.add(id);
+    }
+    if (members.size === 0) continue;
+
+    selectionGroups.set(gid, members);
+    members.forEach((id) => selectionGroupOfElement.set(id, gid));
+  }
+
+  return { selectionGroups, selectionGroupOfElement };
 }
 
 export function generateDuplicateSlide(

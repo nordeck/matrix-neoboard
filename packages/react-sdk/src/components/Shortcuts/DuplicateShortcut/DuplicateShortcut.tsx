@@ -42,7 +42,10 @@ export function DuplicateShortcut() {
         boundingRect,
       );
     }
-    slideInstance.addElementsWithRelations(duplicatedElements);
+    const selectionGroups = slideInstance.getSelectionGroupsOfElements(
+      Object.keys(elements),
+    );
+    slideInstance.addElementsWithRelations(duplicatedElements, selectionGroups);
   }, [slideInstance]);
 
   useHotkeys(
