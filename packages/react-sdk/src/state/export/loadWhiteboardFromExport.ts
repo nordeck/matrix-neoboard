@@ -17,6 +17,7 @@
 import {
   ChangeFn,
   generateAddElement,
+  generateAddSelectionGroup,
   generateAddSlide,
   generateLockSlide,
   generateMoveSlide,
@@ -73,6 +74,16 @@ export function generateLoadWhiteboardFromExport(
         const { id, ...element } = exportElement;
         const [addElement] = generateAddElement(slideId, element, id);
         addElement(doc);
+      });
+
+      console.log(`vs`, { ...slide.selectionGroups });
+
+      slide.selectionGroups?.forEach((group) => {
+        const [addSelectionGroup] = generateAddSelectionGroup(
+          slideId,
+          group.elementIds,
+        );
+        addSelectionGroup(doc);
       });
 
       if (atSlideIndex !== undefined) {

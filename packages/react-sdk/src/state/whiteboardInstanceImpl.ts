@@ -348,6 +348,15 @@ export class WhiteboardInstanceImpl implements WhiteboardInstance {
             slide.sortFramesToBack();
             this.clearUndoManager();
           }
+
+          // upgrade the slide with selection groups map if missing
+          if (slide?.initializeSelectionGroups()) {
+            this.clearUndoManager();
+          }
+
+          if (slide?.cleanupSelectionGroups()) {
+            this.clearUndoManager();
+          }
         }
       });
 

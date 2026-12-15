@@ -182,7 +182,9 @@
     "bringToBack": "In den Hintergrund",
     "bringToFront": "In den Vordergrund",
     "deleteElement": "Löschen",
-    "title": "Element"
+    "group": "Gruppieren",
+    "title": "Element",
+    "ungroup": "Gruppierung aufheben"
   },
   "fullscreenModeBar": {
     "fullscreenOff": "Vollbild aus",

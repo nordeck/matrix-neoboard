@@ -41,6 +41,7 @@ export type Slide = {
   elementIds: YArray<string>;
   frameElementIds?: YArray<string>;
   lock?: SlideLock;
+  selectionGroups: YMap<string[]>;
 };
 
 export type WhiteboardDocument = {
@@ -235,6 +236,14 @@ function getSlideSchema(
     lock: Joi.object({
       userId: Joi.string().required(),
     }).unknown(),
+    selectionGroups: Joi.object()
+      .pattern(
+        Joi.string().not(...disallowElementIds),
+        Joi.array()
+          .items(Joi.string().not(...disallowElementIds))
+          .required(),
+      )
+      .optional(),
   })
     .unknown()
     .required();

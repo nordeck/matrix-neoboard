@@ -210,6 +210,10 @@ function ContextMenuOptions({
   const menuTitle = t('elementContextMenu.title', 'Element');
   const [open, setOpen] = useState(true);
 
+  // Same check toggleSelectionGroup uses, so the label matches the action
+  const isWholeSelectionGroup =
+    slideInstance.isWholeSelectionGroup(activeElementIds);
+
   const isSingleActiveElement = activeElementIds.length === 1;
   const canMoveActiveElementOneStep = useCanMoveActiveElementOneStep(
     activeElementIds[0],
@@ -264,6 +268,11 @@ function ContextMenuOptions({
       handleClose();
     }
   }, [activeElementIds, handleClose, slideInstance]);
+
+  const handleGroupToggle = useCallback(() => {
+    slideInstance.toggleSelectionGroup(activeElementIds);
+    handleClose();
+  }, [slideInstance, activeElementIds, handleClose]);
 
   return (
     <Menu
@@ -328,6 +337,17 @@ function ContextMenuOptions({
           <HotkeysHelp
             keys={isMacOS() ? 'meta+shift+arrowdown' : 'ctrl+shift+arrowdown'}
           />
+        </Typography>
+      </MenuItem>
+
+      <MenuItem onClick={handleGroupToggle}>
+        <ListItemText>
+          {isWholeSelectionGroup
+            ? t('elementContextMenu.ungroup', 'Ungroup')
+            : t('elementContextMenu.group', 'Group')}
+        </ListItemText>
+        <Typography variant="body2" color="text.secondary">
+          <HotkeysHelp keys={isMacOS() ? 'meta+G' : 'ctrl+G'} />
         </Typography>
       </MenuItem>
 

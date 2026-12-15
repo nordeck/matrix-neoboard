@@ -94,7 +94,11 @@ export function DuplicateActiveElementButton({
         boundingRect,
       );
     }
-    slideInstance.addElementsWithRelations(duplicatedElements);
+
+    const selectionGroups = slideInstance.getSelectionGroupsOfElements(
+      Object.keys(elements),
+    );
+    slideInstance.addElementsWithRelations(duplicatedElements, selectionGroups);
   }, [activeElementIds, slideInstance]);
 
   const duplicateActiveElementLabel =
