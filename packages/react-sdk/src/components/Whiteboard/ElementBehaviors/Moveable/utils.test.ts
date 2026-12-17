@@ -434,7 +434,7 @@ describe('snapToGridElementOverrideUpdates', () => {
     ]);
   });
 
-  it('should snap to a grid two shapes connected with line', () => {
+  it('should snap to a grid two shapes connected with line and keep their relative positions', () => {
     expect(
       snapToGridElementOverrideUpdates(
         [
@@ -511,7 +511,7 @@ describe('snapToGridElementOverrideUpdates', () => {
           },
           points: [
             { x: 0, y: 0 },
-            { x: 50, y: 40 },
+            { x: 50, y: 50 },
           ],
         },
       },
@@ -520,14 +520,14 @@ describe('snapToGridElementOverrideUpdates', () => {
         elementOverride: {
           position: {
             x: 140,
-            y: 180,
+            y: 190,
           },
         },
       },
     ]);
   });
 
-  it('should snap to a grid two shapes and line connecting these shapes', () => {
+  it('should snap to a grid two shapes and line connecting these shapes and keep their relative positions', () => {
     expect(
       snapToGridElementOverrideUpdates(
         [
@@ -603,7 +603,7 @@ describe('snapToGridElementOverrideUpdates', () => {
           },
           points: [
             { x: 0, y: 0 },
-            { x: 50, y: 40 },
+            { x: 50, y: 50 },
           ],
         },
       },
@@ -612,10 +612,198 @@ describe('snapToGridElementOverrideUpdates', () => {
         elementOverride: {
           position: {
             x: 140,
-            y: 180,
+            y: 190,
           },
         },
       },
     ]);
+  });
+
+  it('should snap to a grid overlapping shapes and keep their offsets', () => {
+    const positions = [
+      { x: 103, y: 103 },
+      { x: 108, y: 108 },
+      { x: 113, y: 113 },
+      { x: 118, y: 118 },
+    ];
+
+    expect(
+      snapToGridElementOverrideUpdates(
+        positions.map((position, index) => ({
+          elementId: `rectangle-id-${index}`,
+          elementOverride: { position },
+        })),
+        Object.fromEntries(
+          positions.map((position, index) => [
+            `rectangle-id-${index}`,
+            mockRectangleElement({ position }),
+          ]),
+        ),
+        {},
+      ),
+    ).toStrictEqual([
+      {
+        elementId: 'rectangle-id-0',
+        elementOverride: { position: { x: 100, y: 100 } },
+      },
+      {
+        elementId: 'rectangle-id-1',
+        elementOverride: { position: { x: 105, y: 105 } },
+      },
+      {
+        elementId: 'rectangle-id-2',
+        elementOverride: { position: { x: 110, y: 110 } },
+      },
+      {
+        elementId: 'rectangle-id-3',
+        elementOverride: { position: { x: 115, y: 115 } },
+      },
+    ]);
+  });
+
+  it('should snap to a grid the top-left most position without a grabbed element, also when x and y come from different shapes', () => {
+    expect(
+      snapToGridElementOverrideUpdates(
+        [
+          {
+            elementId: 'rectangle-id-1',
+            elementOverride: { position: { x: 103, y: 200 } },
+          },
+          {
+            elementId: 'rectangle-id-2',
+            elementOverride: { position: { x: 150, y: 107 } },
+          },
+        ],
+        {
+          ['rectangle-id-1']: mockRectangleElement({
+            position: { x: 103, y: 200 },
+          }),
+          ['rectangle-id-2']: mockRectangleElement({
+            position: { x: 150, y: 107 },
+          }),
+        },
+        {},
+      ),
+    ).toStrictEqual([
+      {
+        elementId: 'rectangle-id-1',
+        elementOverride: { position: { x: 100, y: 193 } },
+      },
+      {
+        elementId: 'rectangle-id-2',
+        elementOverride: { position: { x: 147, y: 100 } },
+      },
+    ]);
+  });
+
+  describe('with a grabbed element', () => {
+    const twoShapes = () =>
+      [
+        [
+          {
+            elementId: 'rectangle-id-1',
+            elementOverride: { position: { x: 103, y: 200 } },
+          },
+          {
+            elementId: 'rectangle-id-2',
+            elementOverride: { position: { x: 150, y: 107 } },
+          },
+        ],
+        {
+          ['rectangle-id-1']: mockRectangleElement({
+            position: { x: 103, y: 200 },
+          }),
+          ['rectangle-id-2']: mockRectangleElement({
+            position: { x: 150, y: 107 },
+          }),
+        },
+      ] as const;
+
+    it('should snap the grabbed shape to the grid and keep the offsets of overlapping shapes', () => {
+      const positions = [
+        { x: 103, y: 103 },
+        { x: 108, y: 108 },
+        { x: 113, y: 113 },
+        { x: 118, y: 118 },
+      ];
+
+      expect(
+        snapToGridElementOverrideUpdates(
+          positions.map((position, index) => ({
+            elementId: `rectangle-id-${index}`,
+            elementOverride: { position },
+          })),
+          Object.fromEntries(
+            positions.map((position, index) => [
+              `rectangle-id-${index}`,
+              mockRectangleElement({ position }),
+            ]),
+          ),
+          {},
+          'rectangle-id-2',
+        ),
+      ).toStrictEqual([
+        {
+          elementId: 'rectangle-id-0',
+          elementOverride: { position: { x: 110, y: 110 } },
+        },
+        {
+          elementId: 'rectangle-id-1',
+          elementOverride: { position: { x: 115, y: 115 } },
+        },
+        {
+          elementId: 'rectangle-id-2',
+          elementOverride: { position: { x: 120, y: 120 } },
+        },
+        {
+          elementId: 'rectangle-id-3',
+          elementOverride: { position: { x: 125, y: 125 } },
+        },
+      ]);
+    });
+
+    it('should snap the grabbed shape to the grid in x and y', () => {
+      const [updates, elements] = twoShapes();
+
+      expect(
+        snapToGridElementOverrideUpdates(
+          [...updates],
+          elements,
+          {},
+          'rectangle-id-2',
+        ),
+      ).toStrictEqual([
+        {
+          elementId: 'rectangle-id-1',
+          elementOverride: { position: { x: 113, y: 193 } },
+        },
+        {
+          elementId: 'rectangle-id-2',
+          elementOverride: { position: { x: 160, y: 100 } },
+        },
+      ]);
+    });
+
+    it('should snap the top-left most position if the grabbed element is not selected', () => {
+      const [updates, elements] = twoShapes();
+
+      expect(
+        snapToGridElementOverrideUpdates(
+          [...updates],
+          elements,
+          {},
+          'unknown-id',
+        ),
+      ).toStrictEqual([
+        {
+          elementId: 'rectangle-id-1',
+          elementOverride: { position: { x: 100, y: 193 } },
+        },
+        {
+          elementId: 'rectangle-id-2',
+          elementOverride: { position: { x: 147, y: 100 } },
+        },
+      ]);
+    });
   });
 });
