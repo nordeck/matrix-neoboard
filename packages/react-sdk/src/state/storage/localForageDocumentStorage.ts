@@ -170,6 +170,29 @@ export async function deleteDocumentsFromCache(
   }
 }
 
+/**
+ * Deletes all documents from the document cache except the given ones.
+ */
+export async function pruneDocumentCache(
+  documentIdsToKeep: string[],
+): Promise<void> {
+  try {
+    const documentStore = createDocumentStore();
+    const storedKeys = await documentStore.keys();
+    const lruKeys = await documentStore.getItem(LRU_KEYS);
+    const cachedDocumentIds = new Set([
+      ...storedKeys,
+      ...(Array.isArray(lruKeys) ? lruKeys : []),
+    ]);
+
+    await deleteDocumentsFromCache(
+      [...cachedDocumentIds].filter((id) => !documentIdsToKeep.includes(id)),
+    );
+  } catch (err) {
+    getLogger('DocumentStorage').warn('Could not prune document cache', err);
+  }
+}
+
 function touchKey(lruKeys: string[], key: string): string[] {
   return [key, ...lruKeys.filter((id) => id !== key)];
 }

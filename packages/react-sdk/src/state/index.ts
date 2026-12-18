@@ -17,7 +17,11 @@
 export * from './crdt';
 export * from './export';
 export { defaultStrokeWidth } from './pathConstants';
-export { deleteDocumentCache, deleteDocumentsFromCache } from './storage';
+export {
+  deleteDocumentCache,
+  deleteDocumentsFromCache,
+  pruneDocumentCache,
+} from './storage';
 export { isInfiniteCanvasPresentationEdit } from './types';
 export type {
   ElementUpdate,
