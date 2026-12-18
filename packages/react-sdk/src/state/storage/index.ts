@@ -17,5 +17,6 @@
 export {
   LocalForageDocumentStorage,
   deleteDocumentCache,
+  deleteDocumentsFromCache,
 } from './localForageDocumentStorage';
 export type { DocumentStorage } from './types';

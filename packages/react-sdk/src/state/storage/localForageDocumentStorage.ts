@@ -135,6 +135,41 @@ export async function deleteDocumentCache(): Promise<void> {
   }
 }
 
+/**
+ * Deletes the given documents from the document cache.
+ */
+export async function deleteDocumentsFromCache(
+  documentIds: string[],
+): Promise<void> {
+  const documentIdsToDelete = documentIds.filter((id) => id !== LRU_KEYS);
+
+  if (documentIdsToDelete.length === 0) {
+    return;
+  }
+
+  try {
+    const documentStore = createDocumentStore();
+
+    // Remove the documents from the LRU keys first.
+    const lruKeys = await documentStore.getItem(LRU_KEYS);
+    if (lruKeys && Array.isArray(lruKeys)) {
+      await documentStore.setItem(
+        LRU_KEYS,
+        lruKeys.filter((key) => !documentIdsToDelete.includes(key)),
+      );
+    }
+
+    for (const documentId of documentIdsToDelete) {
+      await documentStore.removeItem(documentId);
+    }
+  } catch (err) {
+    getLogger('DocumentStorage').warn(
+      'Could not delete documents from document cache',
+      err,
+    );
+  }
+}
+
 function touchKey(lruKeys: string[], key: string): string[] {
   return [key, ...lruKeys.filter((id) => id !== key)];
 }

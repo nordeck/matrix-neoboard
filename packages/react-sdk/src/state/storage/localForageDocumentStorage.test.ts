@@ -1,5 +1,5 @@
 /*
- * Copyright 2023 Nordeck IT + Consulting GmbH
+ * Copyright 2023-2026 Nordeck IT + Consulting GmbH
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -17,6 +17,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   deleteDocumentCache,
+  deleteDocumentsFromCache,
   LocalForageDocumentStorage,
 } from './localForageDocumentStorage';
 
@@ -128,5 +129,41 @@ describe('deleteDocumentCache', () => {
         key.startsWith('documentCache/'),
       ),
     ).toEqual([]);
+  });
+});
+
+describe('deleteDocumentsFromCache', () => {
+  let storage: LocalForageDocumentStorage;
+  const document0 = new Uint8Array([0, 0, 0, 0]);
+  const document1 = new Uint8Array([1, 1, 1, 1]);
+  const document2 = new Uint8Array([2, 2, 2, 2]);
+
+  beforeEach(async () => {
+    window.localStorage.clear();
+
+    storage = new LocalForageDocumentStorage();
+    await storage.store('document0', document0);
+    await storage.store('document1', document1);
+    await storage.store('document2', document2);
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('should delete some documents and keep others', async () => {
+    await deleteDocumentsFromCache(['document0', 'document2']);
+
+    await expect(storage.load('document0')).resolves.toEqual(undefined);
+    await expect(storage.load('document1')).resolves.toEqual(document1);
+    await expect(storage.load('document2')).resolves.toEqual(undefined);
+  });
+
+  it('should remove the deleted documents from the LRU keys', async () => {
+    await deleteDocumentsFromCache(['document0', 'document2']);
+
+    expect(
+      JSON.parse(window.localStorage.getItem('documentCache/documents/lru')!),
+    ).toEqual(['document1']);
   });
 });
