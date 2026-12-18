@@ -1,5 +1,5 @@
 /*
- * Copyright 2023 Nordeck IT + Consulting GmbH
+ * Copyright 2023-2026 Nordeck IT + Consulting GmbH
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -14,12 +14,31 @@
  * limitations under the License.
  */
 
+import { getEnvironment } from '@matrix-widget-toolkit/mui';
 import { MockedWidgetApi, mockWidgetApi } from '@matrix-widget-toolkit/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mockWhiteboard } from '../lib/testUtils/matrixTestUtils';
 import { createStore } from '../store';
+import { deleteDocumentCache, LocalForageDocumentStorage } from './storage';
 import { WhiteboardInstanceImpl } from './whiteboardInstanceImpl';
 import { createWhiteboardManager } from './whiteboardManagerImpl';
+
+vi.mock('@matrix-widget-toolkit/mui', async () => ({
+  ...(await vi.importActual<typeof import('@matrix-widget-toolkit/mui')>(
+    '@matrix-widget-toolkit/mui',
+  )),
+  getEnvironment: vi.fn(),
+}));
+
+// Spy on the document cache, but keep its original behavior
+vi.mock('./storage', async (importOriginal) => {
+  const original = await importOriginal<typeof import('./storage')>();
+  return {
+    ...original,
+    deleteDocumentCache: vi.fn().mockResolvedValue(undefined),
+    LocalForageDocumentStorage: vi.fn(original.LocalForageDocumentStorage),
+  };
+});
 
 // Mock away WebRTC stuff
 // We don't test WebRTC here and we don't want to have side-effects from that.
@@ -50,6 +69,12 @@ afterEach(() => widgetApi.stop());
 
 beforeEach(() => {
   widgetApi = mockWidgetApi();
+
+  vi.mocked(getEnvironment).mockImplementation(
+    (_, defaultValue) => defaultValue,
+  );
+  vi.mocked(deleteDocumentCache).mockClear();
+  vi.mocked(LocalForageDocumentStorage).mockClear();
 });
 
 const createTestWhiteboardManager = () => {
@@ -144,6 +169,40 @@ describe('WhiteboardManagerImpl', () => {
       expect(whiteboard!.destroy).toHaveBeenCalled();
 
       expect(whiteboardManager.getActiveWhiteboardInstance()).toBeUndefined();
+    });
+  });
+
+  describe('document cache', () => {
+    it('should cache documents locally by default', () => {
+      const whiteboardManager = createTestWhiteboardManager();
+
+      whiteboardManager.selectActiveWhiteboardInstance(
+        widgetApi.mockSendStateEvent(mockWhiteboard()),
+        '@user-id:example.com',
+      );
+
+      expect(LocalForageDocumentStorage).toHaveBeenCalledTimes(1);
+      expect(deleteDocumentCache).not.toHaveBeenCalled();
+    });
+
+    it('should not cache documents locally and delete the existing cache if the document cache is disabled', () => {
+      vi.mocked(getEnvironment).mockImplementation((name, defaultValue) =>
+        name === 'REACT_APP_DOCUMENT_CACHE' ? 'false' : defaultValue,
+      );
+
+      const whiteboardManager = createTestWhiteboardManager();
+
+      expect(deleteDocumentCache).toHaveBeenCalledTimes(1);
+
+      whiteboardManager.selectActiveWhiteboardInstance(
+        widgetApi.mockSendStateEvent(mockWhiteboard()),
+        '@user-id:example.com',
+      );
+
+      expect(LocalForageDocumentStorage).not.toHaveBeenCalled();
+      expect(whiteboardManager.getActiveWhiteboardInstance()).toBeInstanceOf(
+        WhiteboardInstanceImpl,
+      );
     });
   });
 });

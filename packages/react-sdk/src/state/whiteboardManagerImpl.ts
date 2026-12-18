@@ -1,5 +1,5 @@
 /*
- * Copyright 2023 Nordeck IT + Consulting GmbH
+ * Copyright 2023-2026 Nordeck IT + Consulting GmbH
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -16,7 +16,7 @@
 
 import { StateEvent, WidgetApi } from '@matrix-widget-toolkit/api';
 import { BehaviorSubject } from 'rxjs';
-import { isMatrixRtcMode } from '../lib';
+import { isDocumentCacheEnabled, isMatrixRtcMode } from '../lib';
 import { Whiteboard } from '../model';
 import { StoreType } from '../store';
 import {
@@ -26,6 +26,7 @@ import {
   SignalingChannel,
   ToDeviceMessageSignalingChannel,
 } from './communication';
+import { deleteDocumentCache } from './storage';
 import {
   ObservableBehaviorSubject,
   WhiteboardInstance,
@@ -92,6 +93,11 @@ export function createWhiteboardManager(
 ): WhiteboardManager {
   let sessionManager: SessionManager | undefined;
   let signalingChannel: SignalingChannel | undefined;
+
+  if (!isDocumentCacheEnabled()) {
+    // Remove documents that were cached while the cache was still enabled
+    deleteDocumentCache();
+  }
 
   const matrixRtcMode = isMatrixRtcMode();
   if (!disableRtc) {

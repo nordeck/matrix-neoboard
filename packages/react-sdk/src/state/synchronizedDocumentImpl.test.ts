@@ -1,5 +1,5 @@
 /*
- * Copyright 2023 Nordeck IT + Consulting GmbH
+ * Copyright 2023-2026 Nordeck IT + Consulting GmbH
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -987,6 +987,75 @@ describe('SynchronizedDocumentImpl', () => {
         expect(store.getState().connectionInfoReducer.snapshotLoadFailed).toBe(
           false,
         );
+      });
+    });
+  });
+
+  describe('without local storage', () => {
+    it('should merge a snapshot stored in the room', async () => {
+      const doc = createExampleDocument();
+      const store = createStore({ widgetApi });
+
+      const synchronizedDocument = new SynchronizedDocumentImpl(
+        doc,
+        store,
+        communicationChannel,
+        undefined,
+        '$document-0',
+      );
+      const statistics = firstValueFrom(
+        synchronizedDocument.observeDocumentStatistics(),
+      );
+
+      const { document } = await mockUpdate((doc) => doc.set('num', 10));
+      const { snapshot, chunks } = mockDocumentSnapshot({ document });
+      widgetApi.mockSendRoomEvent(snapshot);
+      chunks.forEach(widgetApi.mockSendRoomEvent);
+
+      await waitFor(() => {
+        expect(doc.getData().toJSON()).toEqual({
+          num: 10,
+          text: '',
+        });
+      });
+
+      expect(await statistics).toEqual({
+        contentSizeInBytes: 19,
+        documentSizeInBytes: expect.any(Number),
+        snapshotOutstanding: false,
+        snapshotsReceived: 1,
+        snapshotsSend: 0,
+      });
+    });
+
+    it('should create a snapshot in the room when there are changes', async () => {
+      const doc = createExampleDocument();
+      const store = createStore({ widgetApi });
+
+      const synchronizedDocument = new SynchronizedDocumentImpl(
+        doc,
+        store,
+        communicationChannel,
+        undefined,
+        '$document-0',
+      );
+
+      const statistics = firstValueFrom(
+        synchronizedDocument.observeDocumentStatistics().pipe(skip(2)),
+      );
+
+      doc.performChange((doc) => doc.set('num', 10));
+
+      await synchronizedDocument.persist();
+
+      expectSnapshot();
+
+      expect(await statistics).toEqual({
+        contentSizeInBytes: 20,
+        documentSizeInBytes: expect.any(Number),
+        snapshotOutstanding: false,
+        snapshotsReceived: 0,
+        snapshotsSend: 1,
       });
     });
   });
