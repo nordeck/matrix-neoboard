@@ -15,7 +15,10 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { LocalForageDocumentStorage } from './localForageDocumentStorage';
+import {
+  deleteDocumentCache,
+  LocalForageDocumentStorage,
+} from './localForageDocumentStorage';
 
 describe('LocalForageDocumentStorage', () => {
   let storage: LocalForageDocumentStorage;
@@ -97,5 +100,33 @@ describe('LocalForageDocumentStorage', () => {
     await storage.store('document5', document5);
 
     await expect(storage.load('document2')).resolves.toEqual(undefined);
+  });
+});
+
+describe('deleteDocumentCache', () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('should delete all cached documents', async () => {
+    const storage = new LocalForageDocumentStorage();
+    const document0 = new Uint8Array([0, 0, 0, 0]);
+    const document1 = new Uint8Array([1, 1, 1, 1]);
+    await storage.store('document0', document0);
+    await storage.store('document1', document1);
+
+    await deleteDocumentCache();
+
+    await expect(storage.load('document0')).resolves.toEqual(undefined);
+    await expect(storage.load('document1')).resolves.toEqual(undefined);
+    expect(
+      Object.keys(window.localStorage).filter((key) =>
+        key.startsWith('documentCache/'),
+      ),
+    ).toEqual([]);
   });
 });
