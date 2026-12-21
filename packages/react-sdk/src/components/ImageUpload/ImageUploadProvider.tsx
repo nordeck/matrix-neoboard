@@ -16,6 +16,7 @@
 
 import { useWidgetApi } from '@matrix-widget-toolkit/react';
 import { TFunction } from 'i18next';
+import type { WidgetApiResponseError } from 'matrix-widget-api';
 import { PropsWithChildren, createContext, useCallback, useRef } from 'react';
 import { ErrorCode, FileRejection } from 'react-dropzone';
 import { useTranslation } from 'react-i18next';
@@ -38,6 +39,21 @@ const maxResolutionPixels = 32_000_000;
  * Higher values can lead to rendering performance issues.
  */
 const maxImageSize = 26_214_400;
+
+// Retry uploads rejected by a rate limit (429): one failed upload fails a whole import.
+async function retryIfRateLimited<T>(upload: () => Promise<T>): Promise<T> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return await upload();
+    } catch (error) {
+      // no instanceof: the bundle can contain more than one copy of the class
+      const { data } = error as Partial<WidgetApiResponseError>;
+      const rateLimited = data?.matrix_api_error?.http_status === 429;
+      if (!rateLimited || attempt >= 5) throw error;
+      await new Promise((resolve) => setTimeout(resolve, attempt * 1500));
+    }
+  }
+}
 
 type UploadErrors = {
   /** Name of files that failed due to size restrictions */
@@ -132,7 +148,9 @@ export function ImageUploadProvider({ children }: PropsWithChildren<{}>) {
           throw new Error('Unsupported filetype');
         }
 
-        const uploadResult = await widgetApi.uploadFile(imageData);
+        const uploadResult = await retryIfRateLimited(() =>
+          widgetApi.uploadFile(imageData),
+        );
         return {
           fileName: file.name,
           size,
