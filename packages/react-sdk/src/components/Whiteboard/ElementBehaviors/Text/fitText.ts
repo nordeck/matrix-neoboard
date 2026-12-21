@@ -132,8 +132,14 @@ export function getTextSize(
 
   if (content.innerHTML) {
     element.innerHTML = content.innerHTML;
-  } else {
+  } else if (content.innerText) {
     element.innerText = content.innerText;
+  } else {
+    // An empty element has no height, so every font size would fit and the
+    // caret of an empty editor would be rendered way too large. Measure a
+    // single empty line instead, like the browser leaves behind in a
+    // content-editable after all text was deleted.
+    element.innerHTML = '<br>';
   }
 
   // add horizontal padding to balance the italic font style

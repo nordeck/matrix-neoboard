@@ -164,6 +164,41 @@ describe('fitText', () => {
     },
   );
 
+  it('should fit the font size of an empty element to a single line', () => {
+    const container = document.createElement('div');
+    vi.spyOn(container, 'clientWidth', 'get').mockReturnValue(200);
+    vi.spyOn(container, 'clientHeight', 'get').mockReturnValue(60);
+
+    // Simulate the layout: an empty element has no height, a single
+    // (empty) line has the height of the line height (1.2 * font size).
+    const { textElement: calculationContainer } = getTemporaryElement();
+    const lineHeight = () =>
+      calculationContainer.innerHTML === ''
+        ? 0
+        : parseInt(calculationContainer.style.fontSize) * 1.2;
+    vi.spyOn(calculationContainer, 'clientHeight', 'get').mockImplementation(
+      lineHeight,
+    );
+    vi.spyOn(calculationContainer, 'getBoundingClientRect').mockImplementation(
+      () => ({
+        width: 0,
+        height: lineHeight(),
+        x: 0,
+        y: 0,
+        bottom: 0,
+        left: 0,
+        right: 0,
+        top: 0,
+        toJSON: vi.fn(),
+      }),
+    );
+
+    fitText(container);
+
+    expect(container.style.fontSize).toEqual('50px');
+    expect(container.style.paddingTop).toEqual('0px');
+  });
+
   it('should set a static font size', () => {
     const container = createContainerElement(500, 500, {
       '405px': [0, 0],
