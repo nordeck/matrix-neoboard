@@ -241,7 +241,7 @@ export type WhiteboardSlideInstance = {
    */
   addElementsWithRelations(
     elements: Elements,
-    selectionGroups?: string[][],
+    selectionGroups?: Record<string, string[]>,
   ): string[];
   /** Remove the elements by their IDs */
   removeElements(elementIds: string[]): void;
@@ -340,22 +340,27 @@ export type WhiteboardSlideInstance = {
   /** Get the pointer type used to select the active element */
   getActiveElementSelectionPointerType(): PointerType | undefined;
 
-  /** Return the selection groups */
+  /** Return the root selection groups with all their (nested) leaf elements */
   getSelectionGroups(): Map<string, Set<string>>;
-  /** Observe selection groups */
+  /** Observe the root selection groups with all their (nested) leaf elements */
   observeSelectionGroups(): Observable<Map<string, Set<string>>>;
-  /** Get selection group the element belong to, if such group exists */
+  /** Get the root selection group of the element, if the element is grouped */
   getElementSelectionGroupId(elementId: string): string | undefined;
-  /** Get all elements from a group */
+  /** Get all leaf elements of a group, including those of inner groups */
   getSelectionGroupElementIds(groupId: string): ReadonlySet<string> | undefined;
-  /** Get all elements that share a group with provided */
+  /** Get the direct children (element ids and group ids) of a group */
+  getSelectionGroupChildren(groupId: string): readonly string[] | undefined;
+  /** Get all elements that share the root group with the given element */
   getElementSelectionGroup(elementId: string): ReadonlySet<string> | undefined;
-  /** Return groups that elements belong to */
-  getSelectionGroupsOfElements(elementIds: string[]): string[][];
+  /**
+   * Return the group hierarchy above the given elements as
+   * groupId → child ids (element ids and group ids).
+   */
+  getSelectionGroupsOfElements(elementIds: string[]): Record<string, string[]>;
 
   /**
-   * True if the elements (frames and unknown ids ignored) are exactly one whole
-   * selection group, i.e. toggleSelectionGroup would ungroup them.
+   * True if the elements (frames and unknown ids ignored) belong to a single
+   * root selection group, i.e. toggleSelectionGroup would ungroup it.
    */
   isWholeSelectionGroup(elementIds: string[]): boolean;
 

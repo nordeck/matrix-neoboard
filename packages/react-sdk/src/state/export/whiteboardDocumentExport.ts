@@ -69,7 +69,8 @@ export type ElementExport =
   | FrameElementExport
   | ImageElementExport;
 
-export type SelectionGroupExport = { elementIds: string[] };
+/** A selection group, children are element ids and/or group ids. */
+export type SelectionGroupExport = { id: string; members: string[] };
 
 const elementExportSchema = Joi.alternatives<ElementExport>().conditional(
   '.type',
@@ -92,7 +93,8 @@ const slideExportSchema = Joi.object<SlideExport, true>({
   lock: Joi.object().unknown(),
   selectionGroups: Joi.array().items(
     Joi.object({
-      elementIds: Joi.array().items(Joi.string()).required(),
+      id: Joi.string().required(),
+      members: Joi.array().items(Joi.string()).required(),
     }).unknown(),
   ),
 }).unknown();

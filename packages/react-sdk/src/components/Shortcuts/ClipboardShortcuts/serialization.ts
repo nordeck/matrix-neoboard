@@ -23,6 +23,10 @@ import {
   isValidElement,
 } from '../../../state';
 import { elementSchema } from '../../../state/crdt/documents/elements';
+import {
+  buildSelectionGroupTree,
+  convertSelectionGroupTreeToSelectionGroup,
+} from '../../../state/crdt/documents/selectionGroupTree';
 import { whiteboardHeight, whiteboardWidth } from '../../Whiteboard';
 
 export type ClipboardContent = Partial<
@@ -31,12 +35,14 @@ export type ClipboardContent = Partial<
 
 export type WhiteboardClipboardContent = {
   elements?: Elements;
-  selectionGroups?: string[][];
+  /** Maps groupId -> child ids (element ids and group ids) */
+  selectionGroups?: Record<string, string[]>;
 };
 
 export type IncomingWhiteboardClipboardContent = {
   elements?: Element[] | Elements;
-  selectionGroups?: string[][];
+  /** Maps groupId -> child ids (element ids and group ids) */
+  selectionGroups?: Record<string, string[]>;
 };
 
 const elementsSchema = Joi.object()
@@ -156,40 +162,34 @@ export function serializeAsHtml(content: WhiteboardClipboardContent): string {
   return `<span data-meta="${HTML_METADATA_START}${encodedJson}${HTML_METADATA_END}"></span>${elementsText}`;
 }
 
-const selectionGroupsSchema = Joi.array().items(
+const selectionGroupsSchema = Joi.object().pattern(
+  Joi.string(),
   Joi.array().items(Joi.string()),
 );
 
 /**
- * Keep only usable groups: ids that exist in the pasted elements, no frames,
- * no duplicates, each element in at most one group, at least 2 members.
- * Returns undefined when nothing usable is left.
+ * Return a valid group hierarchy, each item in at most one group,
+ *   no cycles, no empty groups, no roots (top level group) with fewer than 2 children.
+ * Returns undefined when group can't be constructed.
  */
 function getValidSelectionGroups(
   selectionGroups: unknown,
   elements: Elements,
-): string[][] | undefined {
-  if (selectionGroupsSchema.validate(selectionGroups).error) {
+): Record<string, string[]> | undefined {
+  if (
+    selectionGroups === undefined ||
+    selectionGroupsSchema.validate(selectionGroups).error
+  ) {
     return undefined;
   }
 
-  const claimed = new Set<string>();
-  const result: string[][] = [];
+  const tree = buildSelectionGroupTree(
+    Object.entries(selectionGroups as Record<string, string[]>),
+    (id) => Object.hasOwn(elements, id) && elements[id].type !== 'frame',
+  );
+  const result = convertSelectionGroupTreeToSelectionGroup(tree);
 
-  for (const ids of selectionGroups as string[][]) {
-    const members = [...new Set(ids)].filter(
-      (id) =>
-        Object.hasOwn(elements, id) &&
-        elements[id].type !== 'frame' &&
-        !claimed.has(id),
-    );
-    if (members.length < 2) continue;
-
-    members.forEach((id) => claimed.add(id));
-    result.push(members);
-  }
-
-  return result.length > 0 ? result : undefined;
+  return Object.keys(result).length > 0 ? result : undefined;
 }
 
 export function deserializeFromHtml(

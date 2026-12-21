@@ -71,9 +71,17 @@ export async function exportWhiteboard(
           }
         }
 
-        const { selectionGroups, selectionGroupOfElement } =
-          getNormalizedSelectionGroups(doc, slideId);
-        const groupMemberIds = [...selectionGroupOfElement.keys()];
+        const { children: selectionGroups } = getNormalizedSelectionGroups(
+          doc,
+          slideId,
+        );
+        // Children that are elements must be exported with their id
+        const groupMemberIds: string[] = [];
+        for (const childIds of selectionGroups.values()) {
+          for (const childId of childIds) {
+            if (!selectionGroups.has(childId)) groupMemberIds.push(childId);
+          }
+        }
 
         const slide: SlideExport = {
           elements: getExportElements(elements, groupMemberIds),
@@ -81,8 +89,9 @@ export async function exportWhiteboard(
         };
 
         if (selectionGroups.size > 0) {
-          slide.selectionGroups = [...selectionGroups.values()].map((ids) => ({
-            elementIds: [...ids],
+          slide.selectionGroups = [...selectionGroups].map(([id, members]) => ({
+            id,
+            members: [...members],
           }));
         }
 

@@ -14,10 +14,13 @@
  * limitations under the License.
  */
 
+import { isDefined } from '../../lib';
 import {
+  buildSelectionGroupTree,
   ChangeFn,
+  convertSelectionGroupTreeToSelectionGroup,
   generateAddElement,
-  generateAddSelectionGroup,
+  generateAddSelectionGroups,
   generateAddSlide,
   generateLockSlide,
   generateMoveSlide,
@@ -76,15 +79,30 @@ export function generateLoadWhiteboardFromExport(
         addElement(doc);
       });
 
-      console.log(`vs`, { ...slide.selectionGroups });
-
-      slide.selectionGroups?.forEach((group) => {
-        const [addSelectionGroup] = generateAddSelectionGroup(
-          slideId,
-          group.elementIds,
+      if (slide.selectionGroups && slide.selectionGroups.length > 0) {
+        // Reuse the exported group ids, like element ids. Keep only a valid
+        // hierarchy of the imported elements.
+        // Only elements exported with an id can be referenced by a group
+        const memberElementIds = new Set(
+          slide.elements
+            .filter((element) => element.type !== 'frame')
+            .map((element) => element.id)
+            .filter(isDefined),
         );
-        addSelectionGroup(doc);
-      });
+        const tree = buildSelectionGroupTree(
+          slide.selectionGroups.map(({ id, members }) => [id, members]),
+          (id) => memberElementIds.has(id),
+        );
+        const selectionGroups = convertSelectionGroupTreeToSelectionGroup(tree);
+
+        if (Object.keys(selectionGroups).length > 0) {
+          const addSelectionGroups = generateAddSelectionGroups(
+            slideId,
+            selectionGroups,
+          );
+          addSelectionGroups(doc);
+        }
+      }
 
       if (atSlideIndex !== undefined) {
         const moveSlide = generateMoveSlide(slideId, atSlideIndex + index);

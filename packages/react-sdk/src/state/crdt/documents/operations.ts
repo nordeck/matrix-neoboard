@@ -20,6 +20,12 @@ import uniq from 'lodash/uniq';
 import { ChangeFn } from '../types';
 import { SharedMap, YArray, YMap } from '../y';
 import { Element } from './elements';
+import {
+  buildSelectionGroupTree,
+  createEmptySelectionGroupTree,
+  getPurgeableSelectionGroupIds,
+  SelectionGroupTree,
+} from './selectionGroupTree';
 import { Slide, SlideLock, WhiteboardDocument } from './whiteboardDocument';
 
 export function getSlide(
@@ -127,135 +133,105 @@ export function generateCleanupSelectionGroups(
   return changeFn;
 }
 
+/**
+ * Creates a new selection group with the given children (element ids and/or
+ * group ids). Existing groups are not touched, the caller passes top-level
+ * items only, so nothing is taken from another group.
+ */
 export function generateAddSelectionGroup(
   slideId: string,
-  elementIds: string[],
+  childIds: string[],
 ): [ChangeFn<WhiteboardDocument>, string] {
   const groupId = nanoid();
+  const uniqueChildIds = [...new Set(childIds)];
 
   const changeFn = (doc: SharedMap<WhiteboardDocument>) => {
-    const slide = getSlide(doc, slideId);
-    if (!slide) {
-      throw new Error(`Slide not found: ${slideId}`);
-    }
-
-    const groups = slide.get('selectionGroups');
-    if (!groups) {
-      throw new Error(`No selection groups in slide ${slideId}`);
-    }
-
-    // create set for dedupe and fast "has" query
-    const idSet = new Set(elementIds);
-
-    // Elements may belong to their respective groups, dissolve those groups.
-    // Collect first, so we don't mutate the map while iterating it.
-    const groupIdsToDelete: string[] = [];
-    groups.forEach((elements, gid) => {
-      if (Array.isArray(elements) && elements.some((e) => idSet.has(e))) {
-        groupIdsToDelete.push(gid);
-      }
-    });
-    groupIdsToDelete.forEach((gid) => groups.delete(gid));
-
-    const uniqueIds = [...idSet];
-    groups.set(groupId, uniqueIds);
+    getSlideSelectionGroups(doc, slideId).set(groupId, uniqueChildIds);
   };
 
   return [changeFn, groupId];
 }
 
-export function generateRemoveSelectionGroup(slideId: string, groupId: string) {
+/**
+ * Sets several selection groups with given ids at once
+ * (paste, duplicate, import).
+ */
+export function generateAddSelectionGroups(
+  slideId: string,
+  groups: Record<string, string[]>,
+): ChangeFn<WhiteboardDocument> {
   const changeFn = (doc: SharedMap<WhiteboardDocument>) => {
-    const slide = getSlide(doc, slideId);
-    if (!slide) {
-      throw new Error(`Slide not found: ${slideId}`);
+    const selectionGroups = getSlideSelectionGroups(doc, slideId);
+    for (const [groupId, childIds] of Object.entries(groups)) {
+      selectionGroups.set(groupId, [...new Set(childIds)]);
     }
-
-    const groups = slide.get('selectionGroups');
-    if (!groups) {
-      throw new Error(`No selection groups in slide ${slideId}`);
-    }
-
-    groups.delete(groupId);
   };
 
   return changeFn;
 }
 
-/**
- * Return the ids of selection groups with fewer than 2 existing members.
- * Works on the raw data. Values that are not a string[] (future formats)
- * are never returned.
- */
-export function getSmallSelectionGroupIds(
+export function generateRemoveSelectionGroup(
+  slideId: string,
+  groupId: string,
+): ChangeFn<WhiteboardDocument> {
+  const changeFn = (doc: SharedMap<WhiteboardDocument>) => {
+    getSlideSelectionGroups(doc, slideId).delete(groupId);
+  };
+
+  return changeFn;
+}
+
+function getSlideSelectionGroups(
   doc: SharedMap<WhiteboardDocument>,
   slideId: string,
-): string[] {
+): YMap<string[]> {
   const slide = getSlide(doc, slideId);
-  const groups = slide?.get('selectionGroups');
-  if (!slide || !groups) {
-    return [];
+  if (!slide) {
+    throw new Error(`Slide not found: ${slideId}`);
   }
 
-  const elements = slide.get('elements');
-  const result: string[] = [];
+  const groups = slide.get('selectionGroups');
+  if (!groups) {
+    throw new Error(`No selection groups in slide ${slideId}`);
+  }
 
-  groups.forEach((elementIds, groupId) => {
-    const existing = new Set(elementIds.filter((id) => elements.has(id)));
-    if (existing.size < 2) {
-      result.push(groupId);
-    }
-  });
-
-  return result;
+  return groups;
 }
 
 /**
- * Builds 2 way fast lookup sets in 1 pass between groups and elements
+ * Return the ids of selection groups that should be removed on load:
+ * empty, cyclic or unreachable groups, and roots with fewer than 2 children.
+ */
+export function getPurgeableSelectionGroupIdsOfSlide(
+  doc: SharedMap<WhiteboardDocument>,
+  slideId: string,
+): string[] {
+  return getPurgeableSelectionGroupIds(
+    getNormalizedSelectionGroups(doc, slideId),
+  );
+}
+
+/**
+ * Resolves the selection group hierarchy of the slide, see
+ * buildSelectionGroupTree.
  */
 export function getNormalizedSelectionGroups(
   doc: SharedMap<WhiteboardDocument>,
   slideId: string,
-): {
-  selectionGroups: Map<string, Set<string>>;
-  selectionGroupOfElement: Map<string, string>;
-} {
+): SelectionGroupTree {
   const slide = getSlide(doc, slideId);
+  const groups = slide?.get('selectionGroups');
 
-  const selectionGroups = new Map<string, Set<string>>();
-  const selectionGroupOfElement = new Map<string, string>();
-
-  if (!slide) {
-    return { selectionGroups, selectionGroupOfElement };
-  }
-
-  const groups = slide.get('selectionGroups');
-
-  if (!groups) {
-    return { selectionGroups, selectionGroupOfElement };
+  if (!slide || !groups) {
+    return createEmptySelectionGroupTree();
   }
 
   const elements = slide.get('elements');
 
-  // so that clients agree that element belongs to group with lowest key
-  const sortedGroups = [...groups.keys()].sort();
-
-  for (const gid of sortedGroups) {
-    const elementIds = groups.get(gid);
-    if (!Array.isArray(elementIds)) continue;
-
-    // only elements that still exist
-    const members = new Set<string>();
-    for (const id of elementIds) {
-      if (elements.has(id) && !selectionGroupOfElement.has(id)) members.add(id);
-    }
-    if (members.size === 0) continue;
-
-    selectionGroups.set(gid, members);
-    members.forEach((id) => selectionGroupOfElement.set(id, gid));
-  }
-
-  return { selectionGroups, selectionGroupOfElement };
+  return buildSelectionGroupTree(groups.entries(), (id) => {
+    const element = elements.get(id);
+    return element !== undefined && element.get('type') !== 'frame';
+  });
 }
 
 export function generateDuplicateSlide(
