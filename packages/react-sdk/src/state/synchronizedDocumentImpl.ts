@@ -1,5 +1,5 @@
 /*
- * Copyright 2023 Nordeck IT + Consulting GmbH
+ * Copyright 2023-2026 Nordeck IT + Consulting GmbH
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -23,6 +23,7 @@ import {
   concat,
   concatMap,
   distinctUntilChanged,
+  EMPTY,
   filter,
   from,
   map,
@@ -81,7 +82,7 @@ export class SynchronizedDocumentImpl<
     private readonly document: Document<T>,
     private readonly store: StoreType,
     communicationChannel: CommunicationChannel | undefined,
-    storage: DocumentStorage,
+    storage: DocumentStorage | undefined,
     private documentId: string,
     validation?: {
       snapshotValidator: DocumentSnapshotValidator;
@@ -123,10 +124,12 @@ export class SynchronizedDocumentImpl<
         });
     }
 
-    const storageObservable = from(storage.load(documentId)).pipe(
-      filter(isDefined),
-      filter((data) => !validation || validation.snapshotValidator(data)),
-    );
+    const storageObservable = storage
+      ? from(storage.load(documentId)).pipe(
+          filter(isDefined),
+          filter((data) => !validation || validation.snapshotValidator(data)),
+        )
+      : EMPTY;
     const snapshotsObservable = this.observeSnapshots(
       documentId,
       validation?.snapshotValidator,
@@ -170,13 +173,15 @@ export class SynchronizedDocumentImpl<
         }
       });
 
-    this.document
-      .observeChanges()
-      .pipe(
-        takeUntil(this.destroySubject),
-        concatMap(() => storage.store(documentId, document.store())),
-      )
-      .subscribe();
+    if (storage) {
+      this.document
+        .observeChanges()
+        .pipe(
+          takeUntil(this.destroySubject),
+          concatMap(() => storage.store(documentId, document.store())),
+        )
+        .subscribe();
+    }
 
     if (!options.disableDocumentPersist) {
       combineLatest({
