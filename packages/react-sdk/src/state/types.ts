@@ -237,9 +237,13 @@ export type WhiteboardSlideInstance = {
    * Attachments for elements can reference existing frames. These frames will be updated with attached elements.
    *
    * @param elements - elements with relations to be added
+   * @param selectionGroups - only the groups that elements belong to, no need to pass the entire tree
    * @returns the IDs of the created elements, in the same order as the keys of passed elements.
    */
-  addElementsWithRelations(elements: Elements): string[];
+  addElementsWithRelations(
+    elements: Elements,
+    selectionGroups?: Record<string, string[]>,
+  ): string[];
   /** Remove the elements by their IDs */
   removeElements(elementIds: string[]): void;
   /**
@@ -336,6 +340,25 @@ export type WhiteboardSlideInstance = {
   setActiveElementSelectionPointerType(value: PointerType | undefined): void;
   /** Get the pointer type used to select the active element */
   getActiveElementSelectionPointerType(): PointerType | undefined;
+
+  /** Get all elements that share the root group with the given element */
+  getAllElementIdsSharingSameRootGroup(
+    elementId: string,
+  ): ReadonlySet<string> | undefined;
+
+  /**
+   * Return the group hierarchy above the given elements as
+   * groupId -> childIds (element ids and group ids).
+   */
+  getSelectionGroupsOfElements(elementIds: string[]): Record<string, string[]>;
+
+  /**
+   * True if all elements (without frames and unknown ids) belong to a single
+   * root selection group.
+   */
+  isWholeSelectionGroup(elementIds: string[]): boolean;
+
+  toggleSelectionGroup(elementIds: string[]): void;
 };
 
 export type Elements<T extends Element = Element> = Record<string, T>;

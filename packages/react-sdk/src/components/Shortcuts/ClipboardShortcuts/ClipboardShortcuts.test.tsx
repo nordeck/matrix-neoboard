@@ -873,6 +873,111 @@ describe('<CopyAndPasteShortcuts>', () => {
 
     expect(clipboardData.getData).not.toHaveBeenCalled();
   });
+
+  describe('selection groups', () => {
+    it('should copy nested selection groups', () => {
+      // outer
+      // ├── inner
+      // │   ├── element-0
+      // │   └── element-1
+      // └── element-2
+      activeSlide.toggleSelectionGroup(['element-0', 'element-1']);
+      activeSlide.toggleSelectionGroup(['element-0', 'element-1', 'element-2']);
+      activeSlide.setActiveElementIds(['element-0', 'element-1', 'element-2']);
+      const selectionGroups = activeSlide.getSelectionGroupsOfElements([
+        'element-0',
+        'element-1',
+        'element-2',
+      ]);
+      expect(Object.keys(selectionGroups)).toHaveLength(2);
+
+      render(<ClipboardShortcuts />, { wrapper: Wrapper });
+
+      const clipboardData = fireClipboardEvent('copy');
+
+      expect(
+        deserializeFromHtml(clipboardData.getData('text/html')).selectionGroups,
+      ).toEqual(selectionGroups);
+    });
+
+    it('should cut nested selection groups', () => {
+      // outer
+      // ├── inner
+      // │   ├── element-0
+      // │   └── element-1
+      // └── element-2
+      activeSlide.toggleSelectionGroup(['element-0', 'element-1']);
+      activeSlide.toggleSelectionGroup(['element-0', 'element-1', 'element-2']);
+      activeSlide.setActiveElementIds(['element-0', 'element-1', 'element-2']);
+      const selectionGroups = activeSlide.getSelectionGroupsOfElements([
+        'element-0',
+        'element-1',
+        'element-2',
+      ]);
+      expect(Object.keys(selectionGroups)).toHaveLength(2);
+
+      render(<ClipboardShortcuts />, { wrapper: Wrapper });
+
+      const clipboardData = fireClipboardEvent('cut');
+
+      expect(
+        deserializeFromHtml(clipboardData.getData('text/html')).selectionGroups,
+      ).toEqual(selectionGroups);
+      expect(
+        activeSlide.getSelectionGroupsOfElements([
+          'element-0',
+          'element-1',
+          'element-2',
+        ]),
+      ).toEqual({});
+    });
+
+    it('should paste nested selection groups', () => {
+      render(<ClipboardShortcuts />, { wrapper: Wrapper });
+
+      // outer
+      // ├── inner
+      // │   ├── element-id-0
+      // │   └── element-id-1
+      // └── element-id-2
+      fireClipboardEvent(
+        'paste',
+        serializeToClipboard({
+          elements: {
+            'element-id-0': mockRectangleElement(),
+            'element-id-1': mockRectangleElement(),
+            'element-id-2': mockRectangleElement(),
+          },
+          selectionGroups: {
+            inner: ['element-id-0', 'element-id-1'],
+            outer: ['inner', 'element-id-2'],
+          },
+        }),
+      );
+
+      const pastedElementIds = activeSlide.getActiveElementIds();
+      expect(pastedElementIds).toHaveLength(3);
+
+      // the pasted elements are in new groups with the same hierarchy
+      const [newElement0, newElement1, newElement2] = pastedElementIds;
+      const newGroups = activeSlide.getSelectionGroupsOfElements([
+        newElement0,
+        newElement1,
+        newElement2,
+      ]);
+      const [newInner, newOuter] = [newElement0, newElement2].map((elementId) =>
+        Object.keys(newGroups).find((groupId) =>
+          newGroups[groupId].includes(elementId),
+        )!,
+      );
+      expect(newGroups).toEqual({
+        [newInner]: [newElement0, newElement1],
+        [newOuter]: [newInner, newElement2],
+      });
+      expect(Object.keys(newGroups)).not.toContain('inner');
+      expect(Object.keys(newGroups)).not.toContain('outer');
+    });
+  });
 });
 
 type Writeable<T> = { -readonly [P in keyof T]: T[P] };

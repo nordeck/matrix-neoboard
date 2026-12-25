@@ -20,6 +20,12 @@ import uniq from 'lodash/uniq';
 import { ChangeFn } from '../types';
 import { SharedMap, YArray, YMap } from '../y';
 import { Element } from './elements';
+import {
+  buildSelectionGroupTree,
+  createEmptySelectionGroupTree,
+  getPurgeableSelectionGroupIds,
+  SelectionGroupTree,
+} from './selectionGroupTree';
 import { Slide, SlideLock, WhiteboardDocument } from './whiteboardDocument';
 
 export function getSlide(
@@ -68,11 +74,159 @@ export function generateAddSlide(): [ChangeFn<WhiteboardDocument>, string] {
     const slide = new YMap<unknown>() as SharedMap<Slide>;
     slide.set('elements', new YMap());
     slide.set('elementIds', new YArray());
+    slide.set('selectionGroups', new YMap());
     doc.get('slides').set(slideId, slide);
     doc.get('slideIds').push([slideId]);
   };
 
   return [changeFn, slideId];
+}
+
+/**
+ * Initializes selectionGroups of the slide only if it's missing.
+ */
+export function generateInitializeSelectionGroup(
+  slideId: string,
+): ChangeFn<WhiteboardDocument> {
+  const changeFn = (doc: SharedMap<WhiteboardDocument>) => {
+    const slide = getSlide(doc, slideId);
+    if (!slide) {
+      throw new Error(`Slide not found: ${slideId}`);
+    }
+    if (slide.get('selectionGroups')) return;
+    slide.set('selectionGroups', new YMap());
+  };
+  return changeFn;
+}
+
+/**
+ * Removes all selection groups with given groupIds.
+ */
+export function generateCleanupSelectionGroups(
+  slideId: string,
+  groupIds: string[],
+): ChangeFn<WhiteboardDocument> {
+  const changeFn = (doc: SharedMap<WhiteboardDocument>) => {
+    const slide = getSlide(doc, slideId);
+    if (!slide) {
+      throw new Error(`Slide not found: ${slideId}`);
+    }
+
+    const groups = slide.get('selectionGroups');
+    if (!groups) return;
+
+    groupIds.forEach((id) => {
+      groups.delete(id);
+    });
+  };
+
+  return changeFn;
+}
+
+/**
+ * Add a new selection group with the given members (element ids,
+ * group ids).
+ */
+export function generateAddSelectionGroup(
+  slideId: string,
+  memberIds: string[],
+): [ChangeFn<WhiteboardDocument>, string] {
+  const groupId = nanoid();
+  const uniqueMemberIds = [...new Set(memberIds)];
+
+  const changeFn = (doc: SharedMap<WhiteboardDocument>) => {
+    getSlideSelectionGroups(doc, slideId).set(groupId, uniqueMemberIds);
+  };
+
+  return [changeFn, groupId];
+}
+
+/**
+ * Add several selection groups at once
+ * (paste, duplicate, import).
+ */
+export function generateAddSelectionGroups(
+  slideId: string,
+  groups: Record<string, string[]>,
+): ChangeFn<WhiteboardDocument> {
+  const changeFn = (doc: SharedMap<WhiteboardDocument>) => {
+    const selectionGroups = getSlideSelectionGroups(doc, slideId);
+    for (const [groupId, childIds] of Object.entries(groups)) {
+      selectionGroups.set(groupId, [...new Set(childIds)]);
+    }
+  };
+
+  return changeFn;
+}
+
+export function generateRemoveSelectionGroup(
+  slideId: string,
+  groupId: string,
+): ChangeFn<WhiteboardDocument> {
+  const changeFn = (doc: SharedMap<WhiteboardDocument>) => {
+    getSlideSelectionGroups(doc, slideId).delete(groupId);
+  };
+
+  return changeFn;
+}
+
+function getSlideSelectionGroups(
+  doc: SharedMap<WhiteboardDocument>,
+  slideId: string,
+): YMap<string[]> {
+  const slide = getSlide(doc, slideId);
+  if (!slide) {
+    throw new Error(`Slide not found: ${slideId}`);
+  }
+
+  const groups = slide.get('selectionGroups');
+  if (!groups) {
+    throw new Error(`No selection groups in slide ${slideId}`);
+  }
+
+  return groups;
+}
+
+/**
+ * Return the ids of selection groups that should be removed on load:
+ * empty, cyclic or unreachable groups, and roots with fewer than 2 children.
+ */
+export function getPurgeableSelectionGroupIdsOfSlide(
+  doc: SharedMap<WhiteboardDocument>,
+  slideId: string,
+): string[] {
+  return getPurgeableSelectionGroupIds(
+    buildSelectionGroupTreeFromDoc(doc, slideId),
+  );
+}
+
+/**
+ * Builds the selection group lookup tree from Yjs document and slide, see
+ * buildSelectionGroupTree.
+ */
+export function buildSelectionGroupTreeFromDoc(
+  doc: SharedMap<WhiteboardDocument>,
+  slideId: string,
+): SelectionGroupTree {
+  const slide = getSlide(doc, slideId);
+  const groups = slide?.get('selectionGroups');
+
+  if (!slide || !groups) {
+    return createEmptySelectionGroupTree();
+  }
+
+  // Prepare data for buildSelectionGroupTree.
+  // Only the `type` of elements referenced by a group is needed from the doc.
+  const elements = slide.get('elements');
+  const referencedElements: Record<string, { type: Element['type'] }> = {};
+  for (const childIds of groups.values()) {
+    for (const childId of childIds) {
+      const element = elements.get(childId);
+      if (element) referencedElements[childId] = { type: element.get('type') };
+    }
+  }
+
+  return buildSelectionGroupTree(groups.toJSON(), referencedElements);
 }
 
 export function generateDuplicateSlide(

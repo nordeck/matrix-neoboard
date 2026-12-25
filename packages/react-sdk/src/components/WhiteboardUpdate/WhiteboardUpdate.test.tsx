@@ -339,6 +339,7 @@ describe('<WhiteboardUpdate/>', () => {
             },
             elementIds,
             frameElementIds: [],
+            selectionGroups: {},
           },
         },
       });

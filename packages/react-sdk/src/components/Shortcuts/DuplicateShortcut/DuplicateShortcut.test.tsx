@@ -216,4 +216,69 @@ describe('<DuplicateShortcut>', () => {
       expect(activeSlide.getElementIds()).toHaveLength(elementCountBefore);
     },
   );
+
+  describe('selection groups', () => {
+    it.each(['{Control>}d{/Control}', '{meta>}d'])(
+      'should duplicate nested selection groups with the %s key',
+      async (key) => {
+        const activeSlide = activeWhiteboardInstance.getSlide('slide-0');
+        // outer
+        // ├── inner
+        // │   ├── element-0
+        // │   └── element-1
+        // └── element-2
+        activeSlide.toggleSelectionGroup(['element-0', 'element-1']);
+        activeSlide.toggleSelectionGroup([
+          'element-0',
+          'element-1',
+          'element-2',
+        ]);
+        activeSlide.setActiveElementIds([
+          'element-0',
+          'element-1',
+          'element-2',
+        ]);
+        const selectionGroups = activeSlide.getSelectionGroupsOfElements([
+          'element-0',
+          'element-1',
+          'element-2',
+        ]);
+        expect(Object.keys(selectionGroups)).toHaveLength(2);
+
+        render(<DuplicateShortcut />, { wrapper: Wrapper });
+
+        await userEvent.keyboard(key);
+
+        const elementIds = activeSlide.getElementIds();
+        expect(elementIds).toHaveLength(7);
+
+        // the duplicated elements are in new groups with the same hierarchy
+        const [newElement0, newElement1, newElement2] = elementIds.slice(4);
+        const newGroups = activeSlide.getSelectionGroupsOfElements([
+          newElement0,
+          newElement1,
+          newElement2,
+        ]);
+        const [newInner, newOuter] = [newElement0, newElement2].map(
+          (elementId) =>
+            Object.keys(newGroups).find((groupId) =>
+              newGroups[groupId].includes(elementId),
+            )!,
+        );
+        expect(newGroups).toEqual({
+          [newInner]: [newElement0, newElement1],
+          [newOuter]: [newInner, newElement2],
+        });
+
+        // the original groups are not changed
+        expect(
+          activeSlide.getSelectionGroupsOfElements([
+            'element-0',
+            'element-1',
+            'element-2',
+          ]),
+        ).toEqual(selectionGroups);
+      },
+    );
+  });
 });

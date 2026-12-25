@@ -45,11 +45,14 @@ import {
   DocumentStatistics,
   generateAddElement,
   generateAddElements,
+  generateAddSelectionGroup,
   generateAddSlide,
+  generateInitializeSelectionGroup,
   generateMoveSlide,
   generateRemoveSlide,
   getNormalizedElementIds,
   getNormalizedSlideIds,
+  getSlide,
   WhiteboardDocument,
   WhiteboardDocumentVersion,
 } from './crdt';
@@ -920,6 +923,7 @@ describe('WhiteboardInstanceImpl', () => {
             [slide0Element0]: mockCircleElement(),
           },
           elementIds: [slide0Element0],
+          selectionGroups: {},
         },
       },
       slideIds: [slide0],
@@ -1095,6 +1099,154 @@ describe('WhiteboardInstanceImpl', () => {
     observeIsLoadingSubject.next(false);
 
     expect(slide.getElementIds()).toEqual([frame0, line0, line1]);
+  });
+
+  describe('selection groups', () => {
+    beforeEach(() => {
+      // infinite canvas: a single slide with frames
+      document = createWhiteboardDocument(WhiteboardDocumentVersion.v1);
+      synchronizedDocument.getDocument.mockReturnValue(document);
+    });
+
+    it('should initialize missing selection groups after the document was loaded initially', () => {
+      new WhiteboardInstanceImpl(
+        synchronizedDocument,
+        communicationChannel,
+        mockWhiteboard(),
+        '@user-id:example.com',
+      );
+
+      expect(
+        getSlide(document.getData(), slide0)?.get('selectionGroups')?.toJSON(),
+      ).toBeUndefined();
+
+      observeIsLoadingSubject.next(false);
+
+      expect(
+        getSlide(document.getData(), slide0)?.get('selectionGroups')?.toJSON(),
+      ).toEqual({});
+    });
+
+    it('should clear the undo manager after the selection groups were initialized', async () => {
+      const whiteboardInstance = new WhiteboardInstanceImpl(
+        synchronizedDocument,
+        communicationChannel,
+        mockWhiteboard(),
+        '@user-id:example.com',
+      );
+
+      const undoRedoStates = firstValueFrom(
+        whiteboardInstance.observeUndoRedoState().pipe(take(3), toArray()),
+      );
+
+      // simulate a loaded document without selection groups
+      const [addElementChangeFn] = generateAddElement(
+        slide0,
+        mockLineElement(),
+      );
+      document.performChange(addElementChangeFn);
+
+      observeIsLoadingSubject.next(false);
+
+      expect(await undoRedoStates).toEqual([
+        { canUndo: false, canRedo: false }, // at start
+        { canUndo: true, canRedo: false }, // after add element
+        { canUndo: false, canRedo: false }, // after initialize and clear
+      ]);
+    });
+
+    it('should clean up too small selection groups after the document was loaded initially', () => {
+      new WhiteboardInstanceImpl(
+        synchronizedDocument,
+        communicationChannel,
+        mockWhiteboard(),
+        '@user-id:example.com',
+      );
+
+      // simulate a loaded document with
+      // group0 valid
+      // group1 bad selection group with 1 member (will get purged)
+      const [addElementsChangeFn, [line0, line1, line2]] = generateAddElements(
+        slide0,
+        [mockLineElement(), mockLineElement(), mockLineElement()],
+      );
+      document.performChange(addElementsChangeFn);
+      document.performChange(generateInitializeSelectionGroup(slide0));
+      const [addGroup0, group0] = generateAddSelectionGroup(slide0, [
+        line0,
+        line1,
+      ]);
+      document.performChange(addGroup0);
+      const [addGroup1, group1] = generateAddSelectionGroup(slide0, [line2]);
+      document.performChange(addGroup1);
+
+      expect(
+        getSlide(document.getData(), slide0)?.get('selectionGroups')?.toJSON(),
+      ).toEqual({ [group0]: [line0, line1], [group1]: [line2] });
+
+      observeIsLoadingSubject.next(false);
+
+      expect(
+        getSlide(document.getData(), slide0)?.get('selectionGroups')?.toJSON(),
+      ).toEqual({ [group0]: [line0, line1] });
+    });
+
+    it('should clear the undo manager after the selection groups were cleaned up', async () => {
+      const whiteboardInstance = new WhiteboardInstanceImpl(
+        synchronizedDocument,
+        communicationChannel,
+        mockWhiteboard(),
+        '@user-id:example.com',
+      );
+
+      const undoRedoStates = firstValueFrom(
+        whiteboardInstance.observeUndoRedoState().pipe(take(3), toArray()),
+      );
+
+      // simulate a loaded document with a too small selection group
+      document.performChange(generateInitializeSelectionGroup(slide0));
+      const [addGroupChangeFn] = generateAddSelectionGroup(slide0, []);
+      document.performChange(addGroupChangeFn);
+
+      observeIsLoadingSubject.next(false);
+
+      expect(await undoRedoStates).toEqual([
+        { canUndo: false, canRedo: false }, // at start
+        { canUndo: true, canRedo: false }, // after add selection group
+        { canUndo: false, canRedo: false }, // after clean up and clear
+      ]);
+    });
+
+    it('should not change valid selection groups after the document was loaded initially', async () => {
+      const whiteboardInstance = new WhiteboardInstanceImpl(
+        synchronizedDocument,
+        communicationChannel,
+        mockWhiteboard(),
+        '@user-id:example.com',
+      );
+
+      const [addElementsChangeFn, [line0, line1]] = generateAddElements(
+        slide0,
+        [mockLineElement(), mockLineElement()],
+      );
+      document.performChange(addElementsChangeFn);
+      document.performChange(generateInitializeSelectionGroup(slide0));
+      const [addGroupChangeFn, group0] = generateAddSelectionGroup(slide0, [
+        line0,
+        line1,
+      ]);
+      document.performChange(addGroupChangeFn);
+
+      observeIsLoadingSubject.next(false);
+
+      expect(
+        getSlide(document.getData(), slide0)?.get('selectionGroups')?.toJSON(),
+      ).toEqual({ [group0]: [line0, line1] });
+      // nothing changed, so the undo manager is not cleared
+      expect(
+        await firstValueFrom(whiteboardInstance.observeUndoRedoState()),
+      ).toEqual({ canUndo: true, canRedo: false });
+    });
   });
 });
 

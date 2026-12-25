@@ -65,10 +65,27 @@ import {
   getSlideLock,
 } from './crdt';
 import {
+  buildSelectionGroupTreeFromDoc,
   generate,
+  generateAddSelectionGroup,
+  generateAddSelectionGroups,
+  generateCleanupSelectionGroups,
+  generateInitializeSelectionGroup,
   generateRemoveElements,
+  generateRemoveSelectionGroup,
+  getPurgeableSelectionGroupIdsOfSlide,
+  getSlide,
   keepFramesBelowOtherElements,
 } from './crdt/documents/operations';
+import {
+  SelectionGroupTree,
+  buildSelectionGroupTree,
+  cheapCompareSelectionGroupTrees,
+  convertSelectionGroupTreeToSelectionGroup,
+  createEmptySelectionGroupTree,
+  getSelectionGroupSubtree,
+  getTopLevelItemIds,
+} from './crdt/documents/selectionGroupTree';
 import {
   ElementUpdate,
   Elements,
@@ -99,6 +116,9 @@ export class WhiteboardSlideInstanceImpl implements WhiteboardSlideInstance {
   private activeElementIds: string[] = [];
   private frameElements: Elements<FrameElement> = {};
 
+  private selectionGroupTree: SelectionGroupTree =
+    createEmptySelectionGroupTree();
+
   private readonly dataObservable = concat(
     defer(() => of(this.document.getData())),
     this.document.observeChanges(),
@@ -127,6 +147,11 @@ export class WhiteboardSlideInstanceImpl implements WhiteboardSlideInstance {
       return frameElements;
     }),
     distinctUntilChanged(isEqual),
+  );
+
+  private readonly selectionGroupsObservable = this.dataObservable.pipe(
+    map((doc) => buildSelectionGroupTreeFromDoc(doc, this.slideId)),
+    distinctUntilChanged(cheapCompareSelectionGroupTrees),
   );
 
   private readonly cursorPositionSubject = new Subject<Point>();
@@ -167,6 +192,37 @@ export class WhiteboardSlideInstanceImpl implements WhiteboardSlideInstance {
   private activeElementSelectionPointerType:
     'mouse' | 'pen' | 'touch' | undefined;
 
+  /**
+   * Replace every grouped id by all leaf elements of its root group, so a
+   * group is never selected partially. Ungrouped ids pass through. Order is
+   * kept, no duplicates.
+   */
+  expandToSelectionGroups(elementIds: Iterable<string>): string[] {
+    const result = new Set<string>(); // dedupe + keeps insertion order
+
+    for (const id of elementIds) {
+      if (result.has(id)) continue; // already added via its group
+
+      // lookup 1, O(1)
+      const rootId = this.selectionGroupTree.rootOf.get(id);
+
+      // lookup 2, O(1)
+      const members = rootId
+        ? this.selectionGroupTree.rootElements.get(rootId)
+        : undefined;
+
+      if (members) {
+        // whole group
+        for (const member of members) result.add(member);
+      } else {
+        // ungrouped
+        result.add(id);
+      }
+    }
+
+    return [...result];
+  }
+
   constructor(
     private readonly communicationChannel: CommunicationChannel | undefined,
     private readonly slideId: string,
@@ -182,6 +238,20 @@ export class WhiteboardSlideInstanceImpl implements WhiteboardSlideInstance {
       .pipe(takeUntil(this.destroySubject))
       .subscribe((value) => {
         this.frameElements = value;
+      });
+
+    this.selectionGroupsObservable
+      .pipe(takeUntil(this.destroySubject))
+      .subscribe((selectionGroupTree) => {
+        // 1. refresh the cache that the fast lookups read
+        this.selectionGroupTree = selectionGroupTree;
+
+        // 2. keep the "whole group selected" rule true after group changes
+        const expanded = this.expandToSelectionGroups(this.activeElementIds);
+        if (!isEqual(expanded, this.activeElementIds)) {
+          this.activeElementIds = expanded;
+          this.activeElementIdsSubject.next(this.getActiveElementIds());
+        }
       });
 
     if (this.communicationChannel) {
@@ -393,7 +463,10 @@ export class WhiteboardSlideInstanceImpl implements WhiteboardSlideInstance {
     return elementIds;
   }
 
-  addElementsWithRelations(elements: Elements): string[] {
+  addElementsWithRelations(
+    elements: Elements,
+    selectionGroups?: Record<string, string[]>,
+  ): string[] {
     this.assertLocked();
 
     // Generate new id for each element
@@ -538,12 +611,37 @@ export class WhiteboardSlideInstanceImpl implements WhiteboardSlideInstance {
     // set the active element IDs first, so it is captured in the undo manager
     this.setActiveElementIds(elementIds);
 
+    // Copy selection groups with the same hierarchy: every group gets a new
+    // id, children are mapped to the new element or group ids. Unmapped
+    // children are dropped, the result is pruned to a valid hierarchy.
+    const newGroupIdsMap = new Map<string, string>();
+    for (const groupId of Object.keys(selectionGroups ?? {})) {
+      newGroupIdsMap.set(groupId, nanoid());
+    }
+
+    const remappedSelectionGroups: Record<string, string[]> = {};
+    for (const [groupId, childIds] of Object.entries(selectionGroups ?? {})) {
+      const newChildIds = childIds
+        .map((id) => newGroupIdsMap.get(id) ?? newElementIdsMap.get(id))
+        .filter(isDefined);
+      remappedSelectionGroups[newGroupIdsMap.get(groupId)!] = newChildIds;
+    }
+
+    const newSelectionGroups = convertSelectionGroupTreeToSelectionGroup(
+      buildSelectionGroupTree(remappedSelectionGroups, newElements),
+    );
+    const selectionGroupChangeFns =
+      Object.keys(newSelectionGroups).length > 0
+        ? [generateAddSelectionGroups(this.slideId, newSelectionGroups)]
+        : [];
+
     this.document.performChange(
       generate([
         changeFn,
         ...framesUpdates.map(({ elementId, patch }) =>
           generateUpdateElement(this.slideId, elementId, patch),
         ),
+        ...selectionGroupChangeFns,
       ]),
     );
 
@@ -806,6 +904,94 @@ export class WhiteboardSlideInstanceImpl implements WhiteboardSlideInstance {
     }
   }
 
+  initializeSelectionGroups(): boolean {
+    if (
+      getSlide(this.document.getData(), this.slideId)?.has('selectionGroups')
+    ) {
+      return false;
+    }
+    this.document.performChange(generateInitializeSelectionGroup(this.slideId));
+    return true;
+  }
+
+  cleanupSelectionGroups(): boolean {
+    const badGroupIds = getPurgeableSelectionGroupIdsOfSlide(
+      this.document.getData(),
+      this.slideId,
+    );
+
+    if (badGroupIds.length === 0) {
+      return false;
+    }
+
+    this.document.performChange(
+      generateCleanupSelectionGroups(this.slideId, badGroupIds),
+    );
+    return true;
+  }
+
+  toggleSelectionGroup(elementIds: string[]): void {
+    this.assertLocked();
+
+    const topLevelItemIds = getTopLevelItemIds(
+      this.selectionGroupTree,
+      this.getGroupableElementIds(elementIds),
+    );
+
+    // Ungroup only if a single group is selected, its children become
+    // top-level items again
+    const groupId = this.getSingleSelectionGroupId(topLevelItemIds);
+    if (groupId !== undefined) {
+      this.document.performChange(
+        generateRemoveSelectionGroup(this.slideId, groupId),
+      );
+      return;
+    }
+
+    // Otherwise nest all top-level items (groups and loose elements) into a
+    // new group, existing groups are kept
+    if (topLevelItemIds.length >= 2) {
+      const [changeFn] = generateAddSelectionGroup(
+        this.slideId,
+        topLevelItemIds,
+      );
+      this.document.performChange(changeFn);
+    }
+  }
+
+  isWholeSelectionGroup(elementIds: string[]): boolean {
+    return (
+      this.getSingleSelectionGroupId(
+        getTopLevelItemIds(
+          this.selectionGroupTree,
+          this.getGroupableElementIds(elementIds),
+        ),
+      ) !== undefined
+    );
+  }
+
+  /** Unique ids of existing elements that can be group members (no frames). */
+  private getGroupableElementIds(elementIds: string[]): string[] {
+    return [...new Set(elementIds)].filter((id) => {
+      const element = this.getElement(id);
+      return element !== undefined && element.type !== 'frame';
+    });
+  }
+
+  /** Id of the group if the top-level items are a single group, otherwise undefined. */
+  private getSingleSelectionGroupId(
+    topLevelItemIds: string[],
+  ): string | undefined {
+    if (topLevelItemIds.length !== 1) {
+      return undefined;
+    }
+
+    const [itemId] = topLevelItemIds;
+    return this.selectionGroupTree.rootElements.has(itemId)
+      ? itemId
+      : undefined;
+  }
+
   moveFrame(frameElementId: string, index: number): void {
     this.assertLocked();
 
@@ -922,19 +1108,22 @@ export class WhiteboardSlideInstanceImpl implements WhiteboardSlideInstance {
   }
 
   setActiveElementId(elementId: string | undefined): void {
-    this.activeElementIds = elementId ? [elementId] : [];
+    this.activeElementIds = this.expandToSelectionGroups(
+      elementId ? [elementId] : [],
+    );
     this.activeElementIdsSubject.next(this.getActiveElementIds());
 
     this.updateDocumentUndoManagerCurrentElement(
-      elementId ? [elementId] : undefined,
+      elementId ? this.activeElementIds : undefined,
     );
   }
 
   setActiveElementIds(elementIds: string[] | undefined): void {
-    this.activeElementIds = elementIds ?? [];
+    const expandedSelection = this.expandToSelectionGroups(elementIds ?? []);
+    this.activeElementIds = expandedSelection;
     this.activeElementIdsSubject.next(this.getActiveElementIds());
 
-    this.updateDocumentUndoManagerCurrentElement(elementIds);
+    this.updateDocumentUndoManagerCurrentElement(expandedSelection);
   }
 
   addActiveElementId(elementId: string): void {
@@ -942,22 +1131,28 @@ export class WhiteboardSlideInstanceImpl implements WhiteboardSlideInstance {
       this.getElementIds().includes(elementId) &&
       !this.activeElementIds.includes(elementId)
     ) {
-      this.activeElementIds = [
+      const expandedSelection = this.expandToSelectionGroups([
         ...this.activeElementIds.filter((activeElementId) =>
           this.getElementIds().includes(activeElementId),
         ),
         elementId,
-      ];
+      ]);
+
+      this.activeElementIds = expandedSelection;
       this.activeElementIdsSubject.next(this.activeElementIds);
 
-      this.updateDocumentUndoManagerCurrentElement(this.activeElementIds);
+      this.updateDocumentUndoManagerCurrentElement(expandedSelection);
     }
   }
 
   unselectActiveElementId(elementId: string): void {
-    const activeElementIds = this.activeElementIds.filter(
-      (activeElementId) => activeElementId !== elementId,
+    // unselect the whole root group
+    const group = this.getAllElementIdsSharingSameRootGroup(elementId);
+
+    const activeElementIds = this.activeElementIds.filter((activeElementId) =>
+      group ? !group.has(activeElementId) : activeElementId !== elementId,
     );
+
     this.activeElementIds = activeElementIds;
     this.activeElementIdsSubject.next(activeElementIds);
 
@@ -1000,6 +1195,18 @@ export class WhiteboardSlideInstanceImpl implements WhiteboardSlideInstance {
     pointerType: PointerType | undefined,
   ): void {
     this.activeElementSelectionPointerType = pointerType;
+  }
+
+  getSelectionGroupsOfElements(elementIds: string[]): Record<string, string[]> {
+    return getSelectionGroupSubtree(this.selectionGroupTree, elementIds);
+  }
+
+  getAllElementIdsSharingSameRootGroup(
+    elementId: string,
+  ): ReadonlySet<string> | undefined {
+    const rootId = this.selectionGroupTree.rootOf.get(elementId);
+    if (!rootId) return undefined;
+    return this.selectionGroupTree.rootElements.get(rootId);
   }
 
   destroy() {

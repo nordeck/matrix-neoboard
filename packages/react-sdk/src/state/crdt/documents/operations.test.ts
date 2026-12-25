@@ -23,11 +23,16 @@ import {
 import { Document } from '../types';
 import { YArray } from '../y';
 import {
+  buildSelectionGroupTreeFromDoc,
   generate,
   generateAddElement,
   generateAddElements,
+  generateAddSelectionGroup,
+  generateAddSelectionGroups,
   generateAddSlide,
+  generateCleanupSelectionGroups,
   generateDuplicateSlide,
+  generateInitializeSelectionGroup,
   generateLockSlide,
   generateMoveDown,
   generateMoveElement,
@@ -37,6 +42,7 @@ import {
   generateMoveUp,
   generateRemoveElement,
   generateRemoveElements,
+  generateRemoveSelectionGroup,
   generateRemoveSlide,
   generateSetSlideFrameElementIds,
   generateUnlockSlide,
@@ -46,10 +52,12 @@ import {
   getNormalizedElementIds,
   getNormalizedFrameElementIds,
   getNormalizedSlideIds,
+  getPurgeableSelectionGroupIdsOfSlide,
   getSlide,
   getSlideLock,
   keepFramesBelowOtherElements,
 } from './operations';
+import { createEmptySelectionGroupTree } from './selectionGroupTree';
 import {
   createWhiteboardDocument,
   WhiteboardDocument,
@@ -128,6 +136,7 @@ describe('generateAddSlide', () => {
     expect(getSlide(doc.getData(), slideId)?.toJSON()).toEqual({
       elements: {},
       elementIds: [],
+      selectionGroups: {},
     });
     expect(getNormalizedSlideIds(doc.getData())).toEqual([slide0, slideId]);
   });
@@ -171,6 +180,7 @@ describe('generateDuplicateSlide', () => {
         [newElement1]: ellipseElement,
       },
       elementIds: [newElement1, newElement0],
+      selectionGroups: {},
     });
     expect(getNormalizedSlideIds(doc.getData())).toEqual([
       slide0,
@@ -2023,5 +2033,447 @@ describe('keepFramesBelowOtherElements', () => {
         ),
       ),
     ).toThrow('Slide not found: not-exists');
+  });
+});
+
+describe('selectionGroups', () => {
+  describe('generateInitializeSelectionGroup', () => {
+    it('should initialize empty selection groups field', () => {
+      const doc = createWhiteboardDocument(WhiteboardDocumentVersion.v1);
+
+      doc.performChange(generateInitializeSelectionGroup(slide0));
+
+      expect(getSlide(doc.getData(), slide0)?.toJSON()).toEqual({
+        elements: {},
+        elementIds: [],
+        frameElementIds: [],
+        selectionGroups: {},
+      });
+    });
+
+    it('should keep existing selection groups when initializing 2nd time', () => {
+      const doc = createWhiteboardDocument(WhiteboardDocumentVersion.v1);
+      doc.performChange(generateInitializeSelectionGroup(slide0));
+      const [addGroup, group0] = generateAddSelectionGroup(slide0, [
+        'element-0',
+        'element-1',
+      ]);
+      doc.performChange(addGroup);
+
+      doc.performChange(generateInitializeSelectionGroup(slide0));
+
+      expect(
+        getSlide(doc.getData(), slide0)?.get('selectionGroups')?.toJSON(),
+      ).toEqual({ [group0]: ['element-0', 'element-1'] });
+    });
+
+    it('should throw if the slide does not exist', () => {
+      const doc = createWhiteboardDocument(WhiteboardDocumentVersion.v1);
+      const changeFn = generateInitializeSelectionGroup('not-exists');
+
+      expect(() => doc.performChange(changeFn)).toThrow(
+        'Slide not found: not-exists',
+      );
+    });
+  });
+
+  describe('generateCleanupSelectionGroups', () => {
+    it('should remove the selection groups', () => {
+      const doc = createWhiteboardDocument(WhiteboardDocumentVersion.v1);
+      doc.performChange(generateInitializeSelectionGroup(slide0));
+      doc.performChange(
+        generateAddSelectionGroups(slide0, {
+          'group-0': ['element-0'],
+          'group-1': ['element-1', 'element-2'],
+          'group-2': [],
+        }),
+      );
+
+      doc.performChange(
+        generateCleanupSelectionGroups(slide0, ['group-0', 'group-2']),
+      );
+
+      expect(
+        getSlide(doc.getData(), slide0)?.get('selectionGroups')?.toJSON(),
+      ).toEqual({ 'group-1': ['element-1', 'element-2'] });
+    });
+
+    it('should ignore missing selection group', () => {
+      const doc = createWhiteboardDocument(WhiteboardDocumentVersion.v1);
+      doc.performChange(generateInitializeSelectionGroup(slide0));
+      const [addGroup, group0] = generateAddSelectionGroup(slide0, [
+        'element-0',
+        'element-1',
+      ]);
+      doc.performChange(addGroup);
+
+      doc.performChange(generateCleanupSelectionGroups(slide0, ['not-exists']));
+
+      expect(
+        getSlide(doc.getData(), slide0)?.get('selectionGroups')?.toJSON(),
+      ).toEqual({ [group0]: ['element-0', 'element-1'] });
+    });
+
+    it('should throw if the slide does not exist', () => {
+      const doc = createWhiteboardDocument(WhiteboardDocumentVersion.v1);
+      const changeFn = generateCleanupSelectionGroups('not-exists', [
+        'group-0',
+      ]);
+
+      expect(() => doc.performChange(changeFn)).toThrow(
+        'Slide not found: not-exists',
+      );
+    });
+
+    it('should ignore cleanup on a slide without selection groups', () => {
+      const doc = createWhiteboardDocument(WhiteboardDocumentVersion.v1);
+
+      doc.performChange(generateCleanupSelectionGroups(slide0, ['group-0']));
+
+      expect(getSlide(doc.getData(), slide0)?.has('selectionGroups')).toBe(
+        false,
+      );
+    });
+  });
+
+  describe('generateAddSelectionGroup', () => {
+    it('should add selection group', () => {
+      const doc = createWhiteboardDocument(WhiteboardDocumentVersion.v1);
+      doc.performChange(generateInitializeSelectionGroup(slide0));
+
+      const [changeFn, groupId] = generateAddSelectionGroup(slide0, [
+        'element-0',
+        'element-1',
+      ]);
+      doc.performChange(changeFn);
+
+      expect(groupId).toEqual(expect.any(String));
+      expect(
+        getSlide(doc.getData(), slide0)?.get('selectionGroups')?.toJSON(),
+      ).toEqual({ [groupId]: ['element-0', 'element-1'] });
+    });
+
+    it('should add selection group containing another selection group', () => {
+      const doc = createWhiteboardDocument(WhiteboardDocumentVersion.v1);
+      doc.performChange(generateInitializeSelectionGroup(slide0));
+      const [addGroup0, group0] = generateAddSelectionGroup(slide0, [
+        'element-0',
+        'element-1',
+      ]);
+      doc.performChange(addGroup0);
+
+      const [addGroup1, group1] = generateAddSelectionGroup(slide0, [
+        group0,
+        'element-2',
+      ]);
+      doc.performChange(addGroup1);
+
+      expect(
+        getSlide(doc.getData(), slide0)?.get('selectionGroups')?.toJSON(),
+      ).toEqual({
+        [group0]: ['element-0', 'element-1'],
+        [group1]: [group0, 'element-2'],
+      });
+    });
+
+    it('should skip duplicate ids', () => {
+      const doc = createWhiteboardDocument(WhiteboardDocumentVersion.v1);
+      doc.performChange(generateInitializeSelectionGroup(slide0));
+
+      const [changeFn, groupId] = generateAddSelectionGroup(slide0, [
+        'element-0',
+        'element-1',
+        'element-0',
+      ]);
+      doc.performChange(changeFn);
+
+      expect(
+        getSlide(doc.getData(), slide0)?.get('selectionGroups')?.toJSON(),
+      ).toEqual({ [groupId]: ['element-0', 'element-1'] });
+    });
+
+    it('should throw if the slide does not exist', () => {
+      const doc = createWhiteboardDocument(WhiteboardDocumentVersion.v1);
+      const [changeFn] = generateAddSelectionGroup('not-exists', [
+        'element-0',
+        'element-1',
+      ]);
+
+      expect(() => doc.performChange(changeFn)).toThrow(
+        'Slide not found: not-exists',
+      );
+    });
+
+    it('should throw if the slide has no selection groups field', () => {
+      const doc = createWhiteboardDocument(WhiteboardDocumentVersion.v1);
+      const [changeFn] = generateAddSelectionGroup(slide0, [
+        'element-0',
+        'element-1',
+      ]);
+
+      expect(() => doc.performChange(changeFn)).toThrow(
+        `No selection groups in slide ${slide0}`,
+      );
+    });
+  });
+
+  describe('generateAddSelectionGroups', () => {
+    it('should add selection groups', () => {
+      const doc = createWhiteboardDocument(WhiteboardDocumentVersion.v1);
+      doc.performChange(generateInitializeSelectionGroup(slide0));
+
+      doc.performChange(
+        generateAddSelectionGroups(slide0, {
+          'group-0': ['element-0', 'element-1'],
+          'group-1': ['group-0', 'element-2'],
+        }),
+      );
+
+      expect(
+        getSlide(doc.getData(), slide0)?.get('selectionGroups')?.toJSON(),
+      ).toEqual({
+        'group-0': ['element-0', 'element-1'],
+        'group-1': ['group-0', 'element-2'],
+      });
+    });
+
+    it('should skip duplicate ids', () => {
+      const doc = createWhiteboardDocument(WhiteboardDocumentVersion.v1);
+      doc.performChange(generateInitializeSelectionGroup(slide0));
+
+      doc.performChange(
+        generateAddSelectionGroups(slide0, {
+          'group-0': ['element-0', 'element-1', 'element-0'],
+        }),
+      );
+
+      expect(
+        getSlide(doc.getData(), slide0)?.get('selectionGroups')?.toJSON(),
+      ).toEqual({ 'group-0': ['element-0', 'element-1'] });
+    });
+
+    it('should throw if the slide does not exist', () => {
+      const doc = createWhiteboardDocument(WhiteboardDocumentVersion.v1);
+      const changeFn = generateAddSelectionGroups('not-exists', {
+        'group-0': ['element-0', 'element-1'],
+      });
+
+      expect(() => doc.performChange(changeFn)).toThrow(
+        'Slide not found: not-exists',
+      );
+    });
+
+    it('should throw if the slide has no selection groups', () => {
+      const doc = createWhiteboardDocument(WhiteboardDocumentVersion.v1);
+      const changeFn = generateAddSelectionGroups(slide0, {
+        'group-0': ['element-0', 'element-1'],
+      });
+
+      expect(() => doc.performChange(changeFn)).toThrow(
+        `No selection groups in slide ${slide0}`,
+      );
+    });
+  });
+
+  describe('generateRemoveSelectionGroup', () => {
+    it('should remove selection group and keep the inner one', () => {
+      const doc = createWhiteboardDocument(WhiteboardDocumentVersion.v1);
+      doc.performChange(generateInitializeSelectionGroup(slide0));
+      doc.performChange(
+        generateAddSelectionGroups(slide0, {
+          'group-0': ['element-0', 'element-1'],
+          'group-1': ['group-0', 'element-2'],
+        }),
+      );
+
+      doc.performChange(generateRemoveSelectionGroup(slide0, 'group-1'));
+
+      expect(
+        getSlide(doc.getData(), slide0)?.get('selectionGroups')?.toJSON(),
+      ).toEqual({ 'group-0': ['element-0', 'element-1'] });
+    });
+
+    it('should ignore missing selection group', () => {
+      const doc = createWhiteboardDocument(WhiteboardDocumentVersion.v1);
+      doc.performChange(generateInitializeSelectionGroup(slide0));
+
+      doc.performChange(generateRemoveSelectionGroup(slide0, 'not-exists'));
+
+      expect(
+        getSlide(doc.getData(), slide0)?.get('selectionGroups')?.toJSON(),
+      ).toEqual({});
+    });
+
+    it('should throw if the slide does not exist', () => {
+      const doc = createWhiteboardDocument(WhiteboardDocumentVersion.v1);
+      const changeFn = generateRemoveSelectionGroup('not-exists', 'group-0');
+
+      expect(() => doc.performChange(changeFn)).toThrow(
+        'Slide not found: not-exists',
+      );
+    });
+
+    it('should throw if the slide has no selection groups', () => {
+      const doc = createWhiteboardDocument(WhiteboardDocumentVersion.v1);
+      const changeFn = generateRemoveSelectionGroup(slide0, 'group-0');
+
+      expect(() => doc.performChange(changeFn)).toThrow(
+        `No selection groups in slide ${slide0}`,
+      );
+    });
+  });
+
+  describe('getPurgeableSelectionGroupIdsOfSlide', () => {
+    it('should return empty and too small selection groups', () => {
+      const doc = createWhiteboardDocument(WhiteboardDocumentVersion.v1);
+      doc.performChange(generateInitializeSelectionGroup(slide0));
+      const [addElements, [element0, element1, element2]] = generateAddElements(
+        slide0,
+        [mockLineElement(), mockLineElement(), mockLineElement()],
+      );
+      doc.performChange(addElements);
+      doc.performChange(
+        generateAddSelectionGroups(slide0, {
+          'group-0': [element0, element1],
+          'group-1': [element2],
+          'group-2': [],
+        }),
+      );
+
+      expect(
+        getPurgeableSelectionGroupIdsOfSlide(doc.getData(), slide0),
+      ).toEqual(['group-2', 'group-1']);
+    });
+
+    it('should return selection group that is too small after its elements were deleted', () => {
+      const doc = createWhiteboardDocument(WhiteboardDocumentVersion.v1);
+      doc.performChange(generateInitializeSelectionGroup(slide0));
+      const [addElements, [element0, element1]] = generateAddElements(slide0, [
+        mockLineElement(),
+        mockLineElement(),
+      ]);
+      doc.performChange(addElements);
+      const [addGroup, group0] = generateAddSelectionGroup(slide0, [
+        element0,
+        element1,
+      ]);
+      doc.performChange(addGroup);
+
+      expect(
+        getPurgeableSelectionGroupIdsOfSlide(doc.getData(), slide0),
+      ).toEqual([]);
+
+      doc.performChange(generateRemoveElement(slide0, element1));
+
+      expect(
+        getPurgeableSelectionGroupIdsOfSlide(doc.getData(), slide0),
+      ).toEqual([group0]);
+    });
+
+    it('should return empty array if slide does not exist', () => {
+      const doc = createWhiteboardDocument(WhiteboardDocumentVersion.v1);
+
+      expect(
+        getPurgeableSelectionGroupIdsOfSlide(doc.getData(), 'not-exists'),
+      ).toEqual([]);
+    });
+  });
+
+  describe('buildSelectionGroupTreeFromDoc', () => {
+    it('should build the tree from elements and selection groups of the slide', () => {
+      const doc = createWhiteboardDocument(WhiteboardDocumentVersion.v1);
+      doc.performChange(generateInitializeSelectionGroup(slide0));
+      const [addElements, [element0, element1, element2]] = generateAddElements(
+        slide0,
+        [mockLineElement(), mockEllipseElement(), mockLineElement()],
+      );
+      doc.performChange(addElements);
+      doc.performChange(
+        generateAddSelectionGroups(slide0, {
+          inner: [element0, element1],
+          outer: ['inner', element2],
+        }),
+      );
+
+      // outer
+      // ├── inner
+      // │   ├── element0
+      // │   └── element1
+      // └── element2
+      expect(buildSelectionGroupTreeFromDoc(doc.getData(), slide0)).toEqual({
+        children: new Map([
+          ['inner', [element0, element1]],
+          ['outer', ['inner', element2]],
+        ]),
+        parent: new Map([
+          [element0, 'inner'],
+          [element1, 'inner'],
+          ['inner', 'outer'],
+          [element2, 'outer'],
+        ]),
+        roots: ['outer'],
+        rootOf: new Map([
+          [element0, 'outer'],
+          [element1, 'outer'],
+          [element2, 'outer'],
+        ]),
+        rootElements: new Map([
+          ['outer', new Set([element0, element1, element2])],
+        ]),
+        invalidGroupIds: [],
+      });
+    });
+
+    it('should skip frames and deleted elements', () => {
+      const doc = createWhiteboardDocument(WhiteboardDocumentVersion.v1);
+      doc.performChange(generateInitializeSelectionGroup(slide0));
+      const [addElements, [frame0, element0, element1, element2]] =
+        generateAddElements(slide0, [
+          mockFrameElement(),
+          mockLineElement(),
+          mockLineElement(),
+          mockLineElement(),
+        ]);
+      doc.performChange(addElements);
+      const [addGroup, group0] = generateAddSelectionGroup(slide0, [
+        frame0,
+        element0,
+        element1,
+        element2,
+      ]);
+      doc.performChange(addGroup);
+      doc.performChange(generateRemoveElement(slide0, element2));
+
+      expect(buildSelectionGroupTreeFromDoc(doc.getData(), slide0)).toEqual({
+        children: new Map([[group0, [element0, element1]]]),
+        parent: new Map([
+          [element0, group0],
+          [element1, group0],
+        ]),
+        roots: [group0],
+        rootOf: new Map([
+          [element0, group0],
+          [element1, group0],
+        ]),
+        rootElements: new Map([[group0, new Set([element0, element1])]]),
+        invalidGroupIds: [],
+      });
+    });
+
+    it('should return an empty tree if the slide has no selection groups', () => {
+      const doc = createWhiteboardDocument(WhiteboardDocumentVersion.v1);
+
+      expect(buildSelectionGroupTreeFromDoc(doc.getData(), slide0)).toEqual(
+        createEmptySelectionGroupTree(),
+      );
+    });
+
+    it('should return an empty tree if slide does not exist', () => {
+      const doc = createWhiteboardDocument(WhiteboardDocumentVersion.v1);
+
+      expect(
+        buildSelectionGroupTreeFromDoc(doc.getData(), 'not-exists'),
+      ).toEqual(createEmptySelectionGroupTree());
+    });
   });
 });

@@ -23,6 +23,10 @@ import {
   isValidElement,
 } from '../../../state';
 import { elementSchema } from '../../../state/crdt/documents/elements';
+import {
+  buildSelectionGroupTree,
+  convertSelectionGroupTreeToSelectionGroup,
+} from '../../../state/crdt/documents/selectionGroupTree';
 import { whiteboardHeight, whiteboardWidth } from '../../Whiteboard';
 
 export type ClipboardContent = Partial<
@@ -31,10 +35,14 @@ export type ClipboardContent = Partial<
 
 export type WhiteboardClipboardContent = {
   elements?: Elements;
+  /** Maps groupId -> child ids (element ids and group ids) */
+  selectionGroups?: Record<string, string[]>;
 };
 
 export type IncomingWhiteboardClipboardContent = {
   elements?: Element[] | Elements;
+  /** Maps groupId -> child ids (element ids and group ids) */
+  selectionGroups?: Record<string, string[]>;
 };
 
 const elementsSchema = Joi.object()
@@ -58,18 +66,22 @@ export function deserializeFromClipboard(
   content: ClipboardContent,
 ): IncomingWhiteboardClipboardContent {
   if (content['text/html']) {
-    const { elements } = deserializeFromHtml(content['text/html']);
+    const { elements, selectionGroups } = deserializeFromHtml(
+      content['text/html'],
+    );
 
     if (elements) {
-      return { elements };
+      return { elements, selectionGroups };
     }
   }
 
   if (content['text/plain']) {
-    const { elements } = deserializeFromHtml(content['text/plain']);
+    const { elements, selectionGroups } = deserializeFromHtml(
+      content['text/plain'],
+    );
 
     if (elements) {
-      return { elements };
+      return { elements, selectionGroups };
     }
 
     return deserializeFromPlainText(content['text/plain']);
@@ -150,6 +162,36 @@ export function serializeAsHtml(content: WhiteboardClipboardContent): string {
   return `<span data-meta="${HTML_METADATA_START}${encodedJson}${HTML_METADATA_END}"></span>${elementsText}`;
 }
 
+const selectionGroupsSchema = Joi.object().pattern(
+  Joi.string(),
+  Joi.array().items(Joi.string()),
+);
+
+/**
+ * Return a valid group hierarchy, each item in at most one group,
+ *   no cycles, no empty groups, no roots (top level group) with fewer than 2 children.
+ * Returns undefined when group can't be constructed.
+ */
+function getValidSelectionGroups(
+  selectionGroups: unknown,
+  elements: Elements,
+): Record<string, string[]> | undefined {
+  if (
+    selectionGroups === undefined ||
+    selectionGroupsSchema.validate(selectionGroups).error
+  ) {
+    return undefined;
+  }
+
+  const tree = buildSelectionGroupTree(
+    selectionGroups as Record<string, string[]>,
+    elements,
+  );
+  const result = convertSelectionGroupTreeToSelectionGroup(tree);
+
+  return Object.keys(result).length > 0 ? result : undefined;
+}
+
 export function deserializeFromHtml(
   content: string,
 ): IncomingWhiteboardClipboardContent {
@@ -178,11 +220,16 @@ export function deserializeFromHtml(
     }
 
     if (Array.isArray(data.elements)) {
+      // array form has no element ids, so groups can't reference anything
       const elements = data.elements.filter(isValidElement);
       return { elements };
     } else if (isValidElementsObject(data.elements)) {
       const elements = data.elements;
-      return { elements };
+      const selectionGroups = getValidSelectionGroups(
+        data.selectionGroups,
+        elements,
+      );
+      return selectionGroups ? { elements, selectionGroups } : { elements };
     }
 
     return {};

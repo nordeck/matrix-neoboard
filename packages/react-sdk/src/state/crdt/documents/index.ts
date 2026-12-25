@@ -57,10 +57,15 @@ export type {
   TextAlignment,
 } from './elements';
 export {
+  buildSelectionGroupTreeFromDoc,
   generateAddElement,
   generateAddElements,
+  generateAddSelectionGroup,
+  generateAddSelectionGroups,
   generateAddSlide,
+  generateCleanupSelectionGroups,
   generateDuplicateSlide,
+  generateInitializeSelectionGroup,
   generateLockSlide,
   generateMoveDown,
   generateMoveElement,
@@ -69,6 +74,7 @@ export {
   generateMoveSlideFrame,
   generateMoveUp,
   generateRemoveElement,
+  generateRemoveSelectionGroup,
   generateRemoveSlide,
   generateSetSlideFrameElementIds,
   generateUnlockSlide,
@@ -78,6 +84,7 @@ export {
   getNormalizedElementIds,
   getNormalizedFrameElementIds,
   getNormalizedSlideIds,
+  getPurgeableSelectionGroupIdsOfSlide,
   getSlide,
   getSlideLock,
   keepFramesBelowOtherElements,
@@ -91,6 +98,16 @@ export {
   rotatePoint,
 } from './point';
 export type { BoundingRect, Point } from './point';
+export {
+  buildSelectionGroupTree,
+  cheapCompareSelectionGroupTrees,
+  convertSelectionGroupTreeToSelectionGroup,
+  createEmptySelectionGroupTree,
+  getPurgeableSelectionGroupIds,
+  getSelectionGroupSubtree,
+  getTopLevelItemIds,
+} from './selectionGroupTree';
+export type { SelectionGroupTree } from './selectionGroupTree';
 export { getInfiniteCanvasElements } from './updates';
 export {
   WhiteboardDocumentVersion,

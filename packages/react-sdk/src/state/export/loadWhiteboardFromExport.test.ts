@@ -27,6 +27,7 @@ import {
   createWhiteboardDocument,
   getNormalizedElementIds,
   getNormalizedSlideIds,
+  getSlide,
   WhiteboardDocumentVersion,
 } from '../crdt';
 import { generateLoadWhiteboardFromExport } from './loadWhiteboardFromExport';
@@ -68,18 +69,21 @@ describe('generateLoadWhiteboardFromExport', () => {
             [slide0Element0]: mockEllipseElement(),
           },
           elementIds: [slide0Element0],
+          selectionGroups: {},
         },
         [slide1]: {
           elements: {
             [slide1Element0]: mockCircleElement(),
           },
           elementIds: [slide1Element0],
+          selectionGroups: {},
         },
         [slide2]: {
           elements: {
             [slide2Element0]: mockTriangleElement(),
           },
           elementIds: [slide2Element0],
+          selectionGroups: {},
         },
       },
       slideIds: [slide0, slide1, slide2],
@@ -126,6 +130,7 @@ describe('generateLoadWhiteboardFromExport', () => {
             [slide0Element2]: mockEllipseElement(),
           },
           elementIds: [slide0Element0, slide0Element1, slide0Element2],
+          selectionGroups: {},
         },
       },
       slideIds: [slide0],
@@ -190,6 +195,7 @@ describe('generateLoadWhiteboardFromExport', () => {
             }),
           },
           elementIds: [slide0Element0, slide0Element1, slide0Element2],
+          selectionGroups: {},
         },
       },
       slideIds: [slide0],
@@ -221,10 +227,11 @@ describe('generateLoadWhiteboardFromExport', () => {
 
     expect(doc.toJSON()).toEqual({
       slides: {
-        [slide0]: { elements: {}, elementIds: [] },
+        [slide0]: { elements: {}, elementIds: [], selectionGroups: {} },
         [slide1]: {
           elements: {},
           elementIds: [],
+          selectionGroups: {},
           lock: { userId: '@user-id:example.com' },
         },
       },
@@ -276,24 +283,28 @@ describe('generateLoadWhiteboardFromExport', () => {
             [slide0Element0]: mockEllipseElement(),
           },
           elementIds: [slide0Element0],
+          selectionGroups: {},
         },
         [slide1]: {
           elements: {
             [slide1Element0]: mockEllipseElement(),
           },
           elementIds: [slide1Element0],
+          selectionGroups: {},
         },
         [slide2]: {
           elements: {
             [slide2Element0]: mockCircleElement(),
           },
           elementIds: [slide2Element0],
+          selectionGroups: {},
         },
         [slide3]: {
           elements: {
             [slide3Element0]: mockCircleElement(),
           },
           elementIds: [slide3Element0],
+          selectionGroups: {},
         },
       },
       slideIds: [slide0, slide1, slide2, slide3],
@@ -329,6 +340,7 @@ describe('generateLoadWhiteboardFromExport', () => {
             [slide0Element0]: mockEllipseElement(),
           },
           elementIds: [slide0Element0],
+          selectionGroups: {},
           frameElementIds: [],
         },
       },
@@ -376,6 +388,7 @@ describe('generateLoadWhiteboardFromExport', () => {
             [slide0Element2]: mockFrameElement({ position: { x: 5, y: 10 } }),
           },
           elementIds: [slide0Element0, slide0Element1, slide0Element2],
+          selectionGroups: {},
           frameElementIds: [slide0Element1, slide0Element2],
         },
       },
@@ -428,9 +441,154 @@ describe('generateLoadWhiteboardFromExport', () => {
             [slide0Element0]: mockCurveElement(),
           },
           elementIds: [slide0Element0],
+          selectionGroups: {},
         },
       },
       slideIds: [slide0],
+    });
+  });
+
+  describe('selection groups', () => {
+    it('should load selection groups', () => {
+      const exportDocument: WhiteboardDocumentExport = {
+        version: 'net.nordeck.whiteboard@v2',
+        whiteboard: {
+          slides: [
+            {
+              elements: [
+                { id: 'element-0', ...mockLineElement() },
+                { id: 'element-1', ...mockLineElement() },
+                mockLineElement(),
+              ],
+              selectionGroups: [
+                { id: 'group-0', members: ['element-0', 'element-1'] },
+              ],
+            },
+          ],
+        },
+      };
+
+      const document = createWhiteboardDocument(WhiteboardDocumentVersion.v1);
+
+      const importWhiteboard = generateLoadWhiteboardFromExport(
+        exportDocument,
+        '@user-id:example.com',
+      );
+      document.performChange(importWhiteboard);
+
+      const doc = document.getData();
+      const [slide0] = getNormalizedSlideIds(doc);
+
+      expect(getSlide(doc, slide0)?.get('selectionGroups')?.toJSON()).toEqual({
+        'group-0': ['element-0', 'element-1'],
+      });
+    });
+
+    it('should load nested selection groups', () => {
+      const exportDocument: WhiteboardDocumentExport = {
+        version: 'net.nordeck.whiteboard@v2',
+        whiteboard: {
+          slides: [
+            {
+              elements: [
+                { id: 'element-0', ...mockLineElement() },
+                { id: 'element-1', ...mockLineElement() },
+                { id: 'element-2', ...mockLineElement() },
+              ],
+              selectionGroups: [
+                { id: 'group-0', members: ['element-0', 'element-1'] },
+                { id: 'group-1', members: ['group-0', 'element-2'] },
+              ],
+            },
+          ],
+        },
+      };
+
+      const document = createWhiteboardDocument(WhiteboardDocumentVersion.v1);
+
+      const importWhiteboard = generateLoadWhiteboardFromExport(
+        exportDocument,
+        '@user-id:example.com',
+      );
+      document.performChange(importWhiteboard);
+
+      const doc = document.getData();
+      const [slide0] = getNormalizedSlideIds(doc);
+
+      expect(getSlide(doc, slide0)?.get('selectionGroups')?.toJSON()).toEqual({
+        'group-0': ['element-0', 'element-1'],
+        'group-1': ['group-0', 'element-2'],
+      });
+    });
+
+    it('should filter out frames and unknown elements from selection groups', () => {
+      const exportDocument: WhiteboardDocumentExport = {
+        version: 'net.nordeck.whiteboard@v2',
+        whiteboard: {
+          slides: [
+            {
+              elements: [
+                { id: 'frame-0', ...mockFrameElement() },
+                { id: 'element-0', ...mockLineElement() },
+                { id: 'element-1', ...mockLineElement() },
+              ],
+              selectionGroups: [
+                {
+                  id: 'group-0',
+                  members: ['frame-0', 'element-0', 'element-1', 'not-exists'],
+                },
+              ],
+            },
+          ],
+        },
+      };
+
+      const document = createWhiteboardDocument(WhiteboardDocumentVersion.v1);
+
+      const importWhiteboard = generateLoadWhiteboardFromExport(
+        exportDocument,
+        '@user-id:example.com',
+      );
+      document.performChange(importWhiteboard);
+
+      const doc = document.getData();
+      const [slide0] = getNormalizedSlideIds(doc);
+
+      expect(getSlide(doc, slide0)?.get('selectionGroups')?.toJSON()).toEqual({
+        'group-0': ['element-0', 'element-1'],
+      });
+    });
+
+    it('should not load too small selection groups', () => {
+      const exportDocument: WhiteboardDocumentExport = {
+        version: 'net.nordeck.whiteboard@v2',
+        whiteboard: {
+          slides: [
+            {
+              elements: [{ id: 'element-0', ...mockLineElement() }],
+              selectionGroups: [
+                { id: 'group-0', members: ['element-0'] },
+                { id: 'group-1', members: [] },
+              ],
+            },
+          ],
+        },
+      };
+
+      const document = createWhiteboardDocument(WhiteboardDocumentVersion.v1);
+
+      const importWhiteboard = generateLoadWhiteboardFromExport(
+        exportDocument,
+        '@user-id:example.com',
+      );
+      document.performChange(importWhiteboard);
+
+      const doc = document.getData();
+      const [slide0] = getNormalizedSlideIds(doc);
+
+      expect(getSlide(doc, slide0)?.get('selectionGroups')?.toJSON()).toEqual(
+        {},
+      );
     });
   });
 });

@@ -16,7 +16,12 @@
 
 import { getEnvironment } from '@matrix-widget-toolkit/mui';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { mockEllipseElement, mockLineElement } from '../../../lib/testUtils';
+import {
+  mockEllipseElement,
+  mockFrameElement,
+  mockLineElement,
+} from '../../../lib/testUtils';
+import { Elements } from '../../../state';
 import {
   ClipboardContent,
   deserializeFromClipboard,
@@ -369,5 +374,141 @@ describe('escapeTextAsHtml', () => {
     expect(escapeTextAsHtml('Hello\n\nWorld\n2 > 1')).toEqual(
       'Hello<br><br>World<br>2 &gt; 1',
     );
+  });
+});
+
+describe('selection groups', () => {
+  const elements = {
+    'element-id-0': mockEllipseElement({ text: 'Hello World' }),
+    'element-id-1': mockLineElement(),
+    'element-id-2': mockLineElement(),
+    'frame-id-0': mockFrameElement(),
+  };
+
+  it('should serialize and deserialize nested selection groups', () => {
+    // outer
+    // ├── inner
+    // │   ├── element-id-0
+    // │   └── element-id-1
+    // └── element-id-2
+    const content = {
+      elements,
+      selectionGroups: {
+        inner: ['element-id-0', 'element-id-1'],
+        outer: ['inner', 'element-id-2'],
+      },
+    };
+
+    expect(deserializeFromClipboard(serializeToClipboard(content))).toEqual(
+      content,
+    );
+  });
+
+  it('should deserialize selection groups from plain text as HTML', () => {
+    const content = {
+      elements,
+      selectionGroups: { 'group-id-0': ['element-id-0', 'element-id-1'] },
+    };
+
+    expect(
+      deserializeFromClipboard({ 'text/plain': serializeAsHtml(content) }),
+    ).toEqual(content);
+  });
+
+  it.each([
+    // Rejected by selectionGroupsSchema
+    ['null', null],
+    ['not an object', 'group-id-0'],
+    ['a group is not an array', { 'group-id-0': 'element-id-0' }],
+    [
+      'a member is not a string',
+      // would be a valid group without the schema, as unknown members are ignored
+      { 'group-id-0': ['element-id-0', 'element-id-1', 1] },
+    ],
+    // Accepted by selectionGroupsSchema, but not a valid group hierarchy
+    ['a group is empty', { 'group-id-0': [] }],
+    ['a group is too small', { 'group-id-0': ['element-id-0'] }],
+    ['all members are unknown', { 'group-id-0': ['unknown-0', 'unknown-1'] }],
+    [
+      'only one member is not a frame',
+      { 'group-id-0': ['element-id-0', 'frame-id-0'] },
+    ],
+    [
+      'groups are cyclic',
+      {
+        'group-id-0': ['group-id-1', 'element-id-0'],
+        'group-id-1': ['group-id-0', 'element-id-1'],
+      },
+    ],
+  ])(
+    'should ignore selection groups but keep elements if %s',
+    (_testname, selectionGroups) => {
+      const content = deserializeFromHtml(
+        serializeAsHtml({
+          elements,
+          selectionGroups: selectionGroups as unknown as Record<
+            string,
+            string[]
+          >,
+        }),
+      );
+
+      expect(content).toEqual({ elements });
+    },
+  );
+
+  it('should ignore unknown elements and frames in a selection group', () => {
+    const content = deserializeFromHtml(
+      serializeAsHtml({
+        elements,
+        selectionGroups: {
+          'group-id-0': [
+            'element-id-0',
+            'unknown-0',
+            'frame-id-0',
+            'element-id-1',
+          ],
+        },
+      }),
+    );
+
+    expect(content).toEqual({
+      elements,
+      selectionGroups: { 'group-id-0': ['element-id-0', 'element-id-1'] },
+    });
+  });
+
+  it('should keep an element only in the group with the lowest id', () => {
+    const content = deserializeFromHtml(
+      serializeAsHtml({
+        elements: { ...elements, 'element-id-3': mockLineElement() },
+        selectionGroups: {
+          'group-id-1': ['element-id-1', 'element-id-2', 'element-id-3'],
+          'group-id-0': ['element-id-0', 'element-id-1'],
+        },
+      }),
+    );
+
+    expect(content.selectionGroups).toEqual({
+      'group-id-0': ['element-id-0', 'element-id-1'],
+      'group-id-1': ['element-id-2', 'element-id-3'],
+    });
+  });
+
+  it('should ignore selection groups if elements are an array and not an elements object', () => {
+    // if we receive array { elements: [ellipse, line, line] }
+    // and not object { elements: { 'element-id-0': ellipse, 'element-id-1': line } }
+    // remove selectionGroups field because we have no element ids to assign to a group,
+    // some old tests in this file use the array instead of object (base64 encoded)
+
+    const elementsArray = Object.values(elements) as unknown as Elements;
+    const content = deserializeFromHtml(
+      serializeAsHtml({
+        elements: elementsArray,
+        selectionGroups: { 'group-id-0': ['0', '1'] },
+      }),
+    );
+
+    expect(content).toEqual({ elements: Object.values(elements) });
   });
 });

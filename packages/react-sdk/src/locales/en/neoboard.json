@@ -182,7 +182,9 @@
     "bringToBack": "Bring to back",
     "bringToFront": "Bring to front",
     "deleteElement": "Delete",
-    "title": "Element"
+    "group": "Group",
+    "title": "Element",
+    "ungroup": "Ungroup"
   },
   "fullscreenModeBar": {
     "fullscreenOff": "Fullscreen off",

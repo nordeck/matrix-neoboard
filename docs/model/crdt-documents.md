@@ -91,13 +91,14 @@ A slide contains a collection of ordered elements.
 
 #### Fields
 
-| Field             | Type                                                    | Description                                                                                                 |
-| ----------------- | ------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `elements`        | `Record<string, ShapeElement \| PathElement>` / `YMap`  | A map from element IDs to elements.                                                                         |
-| `elementIds`      | `string[]` / `YArray<string>`                           | The display order of the elements, from back to front.                                                      |
-| `frameElementIds` | `string[] \| undefined` / `YArray<string> \| undefined` | Is defined for documents used in infinite canvas mode. The display order of the frames in the presentation. |
-| `lock`            | `object \| undefined`                                   | If defined, the slide is locked and all edit operations are disabled in the UI.                             |
-| `lock.userId`     | `string`                                                | The user that locked the slide.                                                                             |
+| Field             | Type                                                                    | Description                                                                                                 |
+| ----------------- | ----------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `elements`        | `Record<string, ShapeElement \| PathElement>` / `YMap`                  | A map from element IDs to elements.                                                                         |
+| `elementIds`      | `string[]` / `YArray<string>`                                           | The display order of the elements, from back to front.                                                      |
+| `frameElementIds` | `string[] \| undefined` / `YArray<string> \| undefined`                 | Is defined for documents used in infinite canvas mode. The display order of the frames in the presentation. |
+| `selectionGroups` | `Record<string, string[]> \| undefined` / `YMap<string[]> \| undefined` | A map from selection group IDs to the IDs of their members (elements or groups).                            |
+| `lock`            | `object \| undefined`                                                   | If defined, the slide is locked and all edit operations are disabled in the UI.                             |
+| `lock.userId`     | `string`                                                                | The user that locked the slide.                                                                             |
 
 The separation of elements and their order is explained in [ADR004][adr004].
 
@@ -116,7 +117,10 @@ The separation of elements and their order is explained in [ADR004][adr004].
       // Element C
     }
   },
-  "elementIds": ["c", "a", "b"]
+  "elementIds": ["c", "a", "b"],
+  "selectionGroups": {
+    "group-a": ["a", "b"]
+  }
 }
 ```
 
@@ -355,6 +359,48 @@ Frame element with id `jmU4s3M4aysDWiSVKAXI2` that has shape attached:
 ```
 
 The attached elements and frames have their IDs exported and are used during the import.
+
+### Selection groups
+
+A selection group is a set of elements and other groups that are always selected together.
+Selecting one element selects all elements of its group, parent group and all the way to the root group.
+
+Groups are stored in the `selectionGroups` field of the [`Slide`](#slide), elements don't know their group.
+Each entry maps the generated ID of a group to its members.
+A member is either the ID of an element or the ID of another group, so groups can be nested:
+
+```json
+{
+  "selectionGroups": {
+    "innerId": ["element-0", "element-1"],
+    "outerId": ["innerId", "element-2"]
+  }
+}
+```
+
+```
+outer
+├── inner
+│   ├── element-0
+│   └── element-1
+└── element-2
+```
+
+Selecting either element 0, 1 or 2 selects all three elements, because the selection is always expanded to the outermost group (also called a root group).
+Ungrouping `outer` keeps `inner` as a group and element-2 as an element without a group.
+
+The following rules apply:
+
+- Frames can't be members of a group.
+- An element or group is a member of at most one group.
+  If multiple groups contain the same member, the group with the lowest ID wins.
+- IDs of unknown elements or groups are ignored.
+- Groups that are empty or part of a cycle, and outermost groups with fewer than two members, are removed when the whiteboard is loaded.
+
+The members are stored as a plain array.
+If two users change the same group at the same time, the array of one user replaces the other one instead of merging both.
+
+The selection groups and the IDs of their elements are exported and are used during the import.
 
 ### `Point`
 

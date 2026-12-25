@@ -129,6 +129,7 @@ export function mockWhiteboardManager(
                 .map(([id]) => id),
             ),
           );
+          slide.set('selectionGroups', new YMap());
           return [slideId, slide];
         }),
       ),

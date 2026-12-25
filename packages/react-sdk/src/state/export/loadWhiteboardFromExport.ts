@@ -15,8 +15,11 @@
  */
 
 import {
+  buildSelectionGroupTree,
   ChangeFn,
+  convertSelectionGroupTreeToSelectionGroup,
   generateAddElement,
+  generateAddSelectionGroups,
   generateAddSlide,
   generateLockSlide,
   generateMoveSlide,
@@ -26,6 +29,7 @@ import {
   WhiteboardDocument,
   WhiteboardDocumentVersion,
 } from '../crdt';
+import { Elements } from '../types';
 import {
   WhiteboardDocumentExport,
   whiteboardDocumentVersionToExportString,
@@ -74,6 +78,31 @@ export function generateLoadWhiteboardFromExport(
         const [addElement] = generateAddElement(slideId, element, id);
         addElement(doc);
       });
+
+      if (slide.selectionGroups && slide.selectionGroups.length > 0) {
+        // Reuse the exported group ids, like element ids. Keep only a valid
+        // hierarchy of the imported elements.
+        // Only elements exported with an id can be referenced by a group
+        const importedElements: Elements = {};
+        for (const { id, ...element } of slide.elements) {
+          if (id !== undefined) importedElements[id] = element;
+        }
+        const tree = buildSelectionGroupTree(
+          Object.fromEntries(
+            slide.selectionGroups.map(({ id, members }) => [id, members]),
+          ),
+          importedElements,
+        );
+        const selectionGroups = convertSelectionGroupTreeToSelectionGroup(tree);
+
+        if (Object.keys(selectionGroups).length > 0) {
+          const addSelectionGroups = generateAddSelectionGroups(
+            slideId,
+            selectionGroups,
+          );
+          addSelectionGroups(doc);
+        }
+      }
 
       if (atSlideIndex !== undefined) {
         const moveSlide = generateMoveSlide(slideId, atSlideIndex + index);

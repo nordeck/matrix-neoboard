@@ -22,6 +22,7 @@ import { MoveShortcuts } from './MoveShortcuts';
 import { PresentationShortcuts } from './PresentationShortcuts';
 import { ReorderElementsShortcuts } from './ReorderElementShortcuts';
 import { SelectAllShortcut } from './SelectAllShortcut';
+import { SelectGroupShortcut } from './SelectGroupShortcut';
 import { TextFormattingShortcuts } from './TextFormattingShortcuts';
 import { UndoRedoShortcuts } from './UndoRedoShortcuts';
 import { ZoomShortcuts } from './ZoomShortcuts';
@@ -39,6 +40,7 @@ export function Shortcuts() {
       <PresentationShortcuts />
       <TextFormattingShortcuts />
       <SelectAllShortcut />
+      <SelectGroupShortcut />
       {infiniteCanvasMode && <ZoomShortcuts />}
     </>
   );
