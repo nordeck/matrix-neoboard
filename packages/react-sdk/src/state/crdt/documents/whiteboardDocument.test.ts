@@ -406,6 +406,66 @@ describe('whiteboardDocumentSchema', () => {
       Joi.ValidationError,
     );
   });
+
+  describe('selection groups', () => {
+    it.each<{ selectionGroups: unknown }>([
+      { selectionGroups: {} },
+      { selectionGroups: { 'group-0': ['element-0', 'element-1'] } },
+      {
+        selectionGroups: {
+          'group-0': ['element-0', 'element-1'],
+          'group-1': ['group-0', 'element-2'],
+        },
+      },
+      { selectionGroups: { 'group-0': [] } },
+    ])('should accept %j', ({ selectionGroups }) => {
+      const data = {
+        slides: {
+          'slide-0': {
+            elements: {},
+            elementIds: [],
+            frameElementIds: [],
+            selectionGroups,
+          },
+        },
+        slideIds: ['slide-0'],
+      };
+
+      expect(whiteboardDocumentV1Schema.validate(data).error).toBeUndefined();
+    });
+
+    it.each<{ selectionGroups: unknown }>([
+      { selectionGroups: null },
+      { selectionGroups: 111 },
+      { selectionGroups: [] },
+      { selectionGroups: { 'group-0': undefined } },
+      { selectionGroups: { 'group-0': null } },
+      { selectionGroups: { 'group-0': 111 } },
+      { selectionGroups: { 'group-0': {} } },
+      { selectionGroups: { 'group-0': [undefined] } },
+      { selectionGroups: { 'group-0': [null] } },
+      { selectionGroups: { 'group-0': [111] } },
+      { selectionGroups: { 'group-0': ['__proto__'] } },
+      { selectionGroups: { 'group-0': ['constructor'] } },
+      { selectionGroups: { constructor: ['element-0', 'element-1'] } },
+    ])('should reject %j', ({ selectionGroups }) => {
+      const data = {
+        slides: {
+          'slide-0': {
+            elements: {},
+            elementIds: [],
+            frameElementIds: [],
+            selectionGroups,
+          },
+        },
+        slideIds: ['slide-0'],
+      };
+
+      expect(whiteboardDocumentV1Schema.validate(data).error).toBeInstanceOf(
+        Joi.ValidationError,
+      );
+    });
+  });
 });
 
 describe('isWhiteboardDocumentVersion', () => {

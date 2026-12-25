@@ -16,15 +16,25 @@
 
 import { useCallback } from 'react';
 import { useHotkeys } from 'react-hotkeys-hook';
-import { useWhiteboardSlideInstance } from '../../../state';
+import {
+  usePresentationMode,
+  useWhiteboardSlideInstance,
+} from '../../../state';
 import { HOTKEY_SCOPE_WHITEBOARD } from '../../WhiteboardHotkeysProvider';
 
 export function SelectGroupShortcut() {
   const slideInstance = useWhiteboardSlideInstance();
+  const { state: presentationState } = usePresentationMode();
+  const isOnlyViewingPresentation =
+    presentationState.type === 'presentation' && !presentationState.isEditMode;
 
   const handleSelectGroup = useCallback(() => {
+    if (isOnlyViewingPresentation || slideInstance.isLocked()) {
+      return;
+    }
+
     slideInstance.toggleSelectionGroup(slideInstance.getActiveElementIds());
-  }, [slideInstance]);
+  }, [isOnlyViewingPresentation, slideInstance]);
 
   useHotkeys(
     ['ctrl+g', 'meta+g'],

@@ -14,7 +14,6 @@
  * limitations under the License.
  */
 
-import { isDefined } from '../../lib';
 import {
   buildSelectionGroupTree,
   ChangeFn,
@@ -30,6 +29,7 @@ import {
   WhiteboardDocument,
   WhiteboardDocumentVersion,
 } from '../crdt';
+import { Elements } from '../types';
 import {
   WhiteboardDocumentExport,
   whiteboardDocumentVersionToExportString,
@@ -83,15 +83,15 @@ export function generateLoadWhiteboardFromExport(
         // Reuse the exported group ids, like element ids. Keep only a valid
         // hierarchy of the imported elements.
         // Only elements exported with an id can be referenced by a group
-        const memberElementIds = new Set(
-          slide.elements
-            .filter((element) => element.type !== 'frame')
-            .map((element) => element.id)
-            .filter(isDefined),
-        );
+        const importedElements: Elements = {};
+        for (const { id, ...element } of slide.elements) {
+          if (id !== undefined) importedElements[id] = element;
+        }
         const tree = buildSelectionGroupTree(
-          slide.selectionGroups.map(({ id, members }) => [id, members]),
-          (id) => memberElementIds.has(id),
+          Object.fromEntries(
+            slide.selectionGroups.map(({ id, members }) => [id, members]),
+          ),
+          importedElements,
         );
         const selectionGroups = convertSelectionGroupTreeToSelectionGroup(tree);
 

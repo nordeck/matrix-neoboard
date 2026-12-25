@@ -711,4 +711,258 @@ describe('<ElementContextMenu/>', () => {
     );
     expect(activeSlide.getElementIds()).toEqual(remainingElementIds);
   });
+
+  describe('selection groups', () => {
+    it('should group elements', async () => {
+      activeSlide.setActiveElementIds(['element-0', 'element-1']);
+      render(
+        <ElementContextMenu
+          elementId="element-0"
+          activeElementIds={activeSlide.getActiveElementIds()}
+        />,
+        {
+          wrapper: Wrapper,
+        },
+      );
+
+      const contextMenuTarget = screen.getByTestId(
+        'element-context-menu-container',
+      );
+      await userEvent.pointer({
+        keys: '[MouseRight]',
+        target: contextMenuTarget,
+      });
+
+      const menu = screen.getByRole('menu', { name: 'Element' });
+
+      expect(
+        within(menu).queryByRole('menuitem', { name: /Ungroup/ }),
+      ).not.toBeInTheDocument();
+      expect(
+        activeSlide.getSelectionGroupsOfElements([
+          'element-0',
+          'element-1',
+          'element-2',
+        ]),
+      ).toEqual({});
+
+      await userEvent.click(
+        within(menu).getByRole('menuitem', { name: 'Group Ctrl+G' }),
+      );
+
+      expect(
+        Object.values(
+          activeSlide.getSelectionGroupsOfElements([
+            'element-0',
+            'element-1',
+            'element-2',
+          ]),
+        ),
+      ).toEqual([['element-0', 'element-1']]);
+    });
+
+    it('should ungroup a selection group', async () => {
+      activeSlide.toggleSelectionGroup(['element-0', 'element-1']);
+      activeSlide.setActiveElementIds(['element-0', 'element-1']);
+      render(
+        <ElementContextMenu
+          elementId="element-0"
+          activeElementIds={activeSlide.getActiveElementIds()}
+        />,
+        {
+          wrapper: Wrapper,
+        },
+      );
+
+      const contextMenuTarget = screen.getByTestId(
+        'element-context-menu-container',
+      );
+      await userEvent.pointer({
+        keys: '[MouseRight]',
+        target: contextMenuTarget,
+      });
+
+      const menu = screen.getByRole('menu', { name: 'Element' });
+
+      expect(
+        within(menu).queryByRole('menuitem', { name: /Group/ }),
+      ).not.toBeInTheDocument();
+
+      await userEvent.click(
+        within(menu).getByRole('menuitem', { name: 'Ungroup Ctrl+G' }),
+      );
+
+      expect(
+        activeSlide.getSelectionGroupsOfElements([
+          'element-0',
+          'element-1',
+          'element-2',
+        ]),
+      ).toEqual({});
+    });
+
+    it('should group a selection group with another element', async () => {
+      activeSlide.toggleSelectionGroup(['element-0', 'element-1']);
+      const [innerGroupId] = Object.keys(
+        activeSlide.getSelectionGroupsOfElements(['element-0', 'element-1']),
+      );
+      activeSlide.setActiveElementIds(['element-0', 'element-1', 'element-2']);
+      render(
+        <ElementContextMenu
+          elementId="element-0"
+          activeElementIds={activeSlide.getActiveElementIds()}
+        />,
+        {
+          wrapper: Wrapper,
+        },
+      );
+
+      const contextMenuTarget = screen.getByTestId(
+        'element-context-menu-container',
+      );
+      await userEvent.pointer({
+        keys: '[MouseRight]',
+        target: contextMenuTarget,
+      });
+
+      const menu = screen.getByRole('menu', { name: 'Element' });
+
+      expect(
+        within(menu).queryByRole('menuitem', { name: /Ungroup/ }),
+      ).not.toBeInTheDocument();
+
+      await userEvent.click(
+        within(menu).getByRole('menuitem', { name: 'Group Ctrl+G' }),
+      );
+
+      // new group
+      // ├── inner group
+      // │   ├── element-0
+      // │   └── element-1
+      // └── element-2
+      const groups = activeSlide.getSelectionGroupsOfElements([
+        'element-0',
+        'element-1',
+        'element-2',
+      ]);
+      expect(Object.values(groups)).toHaveLength(2);
+      expect(Object.values(groups)).toEqual(
+        expect.arrayContaining([
+          ['element-0', 'element-1'],
+          [innerGroupId, 'element-2'],
+        ]),
+      );
+    });
+
+    it.each([
+      ['a whole group', ['element-0', 'element-1'], 'Ungroup Ctrl+G'],
+      [
+        'a group and an element',
+        ['element-0', 'element-1', 'element-2'],
+        'Group Ctrl+G',
+      ],
+      ['an element without a group', ['element-2'], 'Group Ctrl+G'],
+    ])(
+      'should only show ungroup if 1 whole group is selected: %s',
+      async (_testname, activeElementIds, expectedName) => {
+        activeSlide.toggleSelectionGroup(['element-0', 'element-1']);
+        activeSlide.setActiveElementIds(activeElementIds);
+        render(
+          <ElementContextMenu
+            elementId={activeSlide.getActiveElementIds()[0]}
+            activeElementIds={activeSlide.getActiveElementIds()}
+          />,
+          {
+            wrapper: Wrapper,
+          },
+        );
+
+        const contextMenuTarget = screen.getByTestId(
+          'element-context-menu-container',
+        );
+        await userEvent.pointer({
+          keys: '[MouseRight]',
+          target: contextMenuTarget,
+        });
+
+        const menu = screen.getByRole('menu', { name: 'Element' });
+
+        expect(
+          within(menu).getByRole('menuitem', { name: /group/i }),
+        ).toHaveAccessibleName(expectedName);
+      },
+    );
+
+    it('should show group instead of ungroup if multiple whole groups are selected', async () => {
+      const [element3] = activeSlide.addElements([mockLineElement()]);
+      activeSlide.toggleSelectionGroup(['element-0', 'element-1']);
+      activeSlide.toggleSelectionGroup(['element-2', element3]);
+      activeSlide.setActiveElementIds([
+        'element-0',
+        'element-1',
+        'element-2',
+        element3,
+      ]);
+      render(
+        <ElementContextMenu
+          elementId={activeSlide.getActiveElementIds()[0]}
+          activeElementIds={activeSlide.getActiveElementIds()}
+        />,
+        {
+          wrapper: Wrapper,
+        },
+      );
+
+      const contextMenuTarget = screen.getByTestId(
+        'element-context-menu-container',
+      );
+      await userEvent.pointer({
+        keys: '[MouseRight]',
+        target: contextMenuTarget,
+      });
+
+      const menu = screen.getByRole('menu', { name: 'Element' });
+
+      expect(
+        within(menu).getByRole('menuitem', { name: /group/i }),
+      ).toHaveAccessibleName('Group Ctrl+G');
+    });
+
+    it.each([
+      ['Group ⌘G', ['element-0', 'element-1', 'element-2']],
+      ['Ungroup ⌘G', ['element-0', 'element-1']],
+    ])(
+      'should provide the keyboard shortcut for a mac: %s',
+      async (name, activeElementIds) => {
+        vi.spyOn(window.navigator, 'userAgent', 'get').mockReturnValue(
+          'Mac OS (jsdom)',
+        );
+        activeSlide.toggleSelectionGroup(['element-0', 'element-1']);
+        activeSlide.setActiveElementIds(activeElementIds);
+        render(
+          <ElementContextMenu
+            elementId="element-0"
+            activeElementIds={activeSlide.getActiveElementIds()}
+          />,
+          {
+            wrapper: Wrapper,
+          },
+        );
+
+        const contextMenuTarget = screen.getByTestId(
+          'element-context-menu-container',
+        );
+        await userEvent.pointer({
+          keys: '[MouseRight]',
+          target: contextMenuTarget,
+        });
+
+        const menu = screen.getByRole('menu', { name: 'Element' });
+
+        expect(
+          within(menu).getByRole('menuitem', { name }),
+        ).toBeInTheDocument();
+      },
+    );
+  });
 });

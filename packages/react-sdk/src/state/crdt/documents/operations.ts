@@ -82,14 +82,6 @@ export function generateAddSlide(): [ChangeFn<WhiteboardDocument>, string] {
   return [changeFn, slideId];
 }
 
-/** Returns true if the slide has a selectionGroups map. */
-export function hasSlideSelectionGroups(
-  doc: SharedMap<WhiteboardDocument>,
-  slideId: string,
-): boolean {
-  return getSlide(doc, slideId)?.has('selectionGroups') ?? false;
-}
-
 /**
  * Initializes selectionGroups of the slide only if it's missing.
  */
@@ -121,9 +113,7 @@ export function generateCleanupSelectionGroups(
     }
 
     const groups = slide.get('selectionGroups');
-    if (!groups) {
-      throw new Error(`No selection groups in slide ${slideId}`);
-    }
+    if (!groups) return;
 
     groupIds.forEach((id) => {
       groups.delete(id);
@@ -134,26 +124,25 @@ export function generateCleanupSelectionGroups(
 }
 
 /**
- * Creates a new selection group with the given children (element ids and/or
- * group ids). Existing groups are not touched, the caller passes top-level
- * items only, so nothing is taken from another group.
+ * Add a new selection group with the given members (element ids,
+ * group ids).
  */
 export function generateAddSelectionGroup(
   slideId: string,
-  childIds: string[],
+  memberIds: string[],
 ): [ChangeFn<WhiteboardDocument>, string] {
   const groupId = nanoid();
-  const uniqueChildIds = [...new Set(childIds)];
+  const uniqueMemberIds = [...new Set(memberIds)];
 
   const changeFn = (doc: SharedMap<WhiteboardDocument>) => {
-    getSlideSelectionGroups(doc, slideId).set(groupId, uniqueChildIds);
+    getSlideSelectionGroups(doc, slideId).set(groupId, uniqueMemberIds);
   };
 
   return [changeFn, groupId];
 }
 
 /**
- * Sets several selection groups with given ids at once
+ * Add several selection groups at once
  * (paste, duplicate, import).
  */
 export function generateAddSelectionGroups(
@@ -207,15 +196,15 @@ export function getPurgeableSelectionGroupIdsOfSlide(
   slideId: string,
 ): string[] {
   return getPurgeableSelectionGroupIds(
-    getNormalizedSelectionGroups(doc, slideId),
+    buildSelectionGroupTreeFromDoc(doc, slideId),
   );
 }
 
 /**
- * Resolves the selection group hierarchy of the slide, see
+ * Builds the selection group lookup tree from Yjs document and slide, see
  * buildSelectionGroupTree.
  */
-export function getNormalizedSelectionGroups(
+export function buildSelectionGroupTreeFromDoc(
   doc: SharedMap<WhiteboardDocument>,
   slideId: string,
 ): SelectionGroupTree {
@@ -226,12 +215,18 @@ export function getNormalizedSelectionGroups(
     return createEmptySelectionGroupTree();
   }
 
+  // Prepare data for buildSelectionGroupTree.
+  // Only the `type` of elements referenced by a group is needed from the doc.
   const elements = slide.get('elements');
+  const referencedElements: Record<string, { type: Element['type'] }> = {};
+  for (const childIds of groups.values()) {
+    for (const childId of childIds) {
+      const element = elements.get(childId);
+      if (element) referencedElements[childId] = { type: element.get('type') };
+    }
+  }
 
-  return buildSelectionGroupTree(groups.entries(), (id) => {
-    const element = elements.get(id);
-    return element !== undefined && element.get('type') !== 'frame';
-  });
+  return buildSelectionGroupTree(groups.toJSON(), referencedElements);
 }
 
 export function generateDuplicateSlide(

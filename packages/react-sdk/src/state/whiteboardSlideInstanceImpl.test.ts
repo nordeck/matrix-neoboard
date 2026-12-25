@@ -43,7 +43,9 @@ import {
   Document,
   generateAddElement,
   generateAddElements,
+  generateAddSelectionGroup,
   generateRemoveElement,
+  getSlide,
   getSlideLock,
   WhiteboardDocument,
   WhiteboardDocumentVersion,
@@ -2013,5 +2015,642 @@ describe('WhiteboardSlideInstanceImpl', () => {
       lineId,
     ]);
     expect(slideInstance.checkFramesNeedSorting()).toBe(false);
+  });
+
+  describe('selection groups', () => {
+    let element0: string;
+    let element1: string;
+    let element2: string;
+    let element3: string;
+    let frame0: string;
+
+    beforeEach(() => {
+      slideInstance.initializeSelectionGroups();
+
+      [frame0, element0, element1, element2, element3] =
+        slideInstance.addElements([
+          mockFrameElement(),
+          mockLineElement(),
+          mockLineElement(),
+          mockLineElement(),
+          mockLineElement(),
+        ]);
+      slideInstance.setActiveElementIds([]);
+    });
+
+    it('should initialize missing selectionGroups field in doc', () => {
+      document.performChange((doc) => {
+        getSlide(doc, slide0)?.delete('selectionGroups');
+      });
+      expect(
+        getSlide(document.getData(), slide0)?.get('selectionGroups')?.toJSON(),
+      ).toBeUndefined();
+
+      expect(slideInstance.initializeSelectionGroups()).toBe(true);
+      expect(
+        getSlide(document.getData(), slide0)?.get('selectionGroups')?.toJSON(),
+      ).toEqual({});
+    });
+
+    it('should not initialize existing selectionGroups field in doc', () => {
+      const [addGroup0, group0] = generateAddSelectionGroup(slide0, [
+        element0,
+        element1,
+      ]);
+      document.performChange(addGroup0);
+
+      expect(slideInstance.initializeSelectionGroups()).toBe(false);
+      expect(
+        getSlide(document.getData(), slide0)?.get('selectionGroups')?.toJSON(),
+      ).toEqual({ [group0]: [element0, element1] });
+    });
+
+    it('should clean up too small selection groups', () => {
+      const [addGroup0, group0] = generateAddSelectionGroup(slide0, [
+        element0,
+        element1,
+      ]);
+      document.performChange(addGroup0);
+      const [addGroup1] = generateAddSelectionGroup(slide0, [element2]);
+      document.performChange(addGroup1);
+
+      expect(slideInstance.cleanupSelectionGroups()).toBe(true);
+      expect(
+        getSlide(document.getData(), slide0)?.get('selectionGroups')?.toJSON(),
+      ).toEqual({ [group0]: [element0, element1] });
+    });
+
+    it('should not clean up valid selection groups', () => {
+      const [addGroup0, group0] = generateAddSelectionGroup(slide0, [
+        element0,
+        element1,
+      ]);
+      document.performChange(addGroup0);
+      const [addGroup1, group1] = generateAddSelectionGroup(slide0, [
+        group0,
+        element2,
+      ]);
+      document.performChange(addGroup1);
+
+      expect(slideInstance.cleanupSelectionGroups()).toBe(false);
+      expect(
+        getSlide(document.getData(), slide0)?.get('selectionGroups')?.toJSON(),
+      ).toEqual({
+        [group0]: [element0, element1],
+        [group1]: [group0, element2],
+      });
+    });
+
+    it('should ungroup when a single selection group is selected', () => {
+      const [addGroup0] = generateAddSelectionGroup(slide0, [
+        element0,
+        element1,
+      ]);
+      document.performChange(addGroup0);
+      const [addGroup1, group1] = generateAddSelectionGroup(slide0, [
+        element2,
+        element3,
+      ]);
+      document.performChange(addGroup1);
+
+      slideInstance.toggleSelectionGroup([element0, element1]);
+
+      expect(
+        getSlide(document.getData(), slide0)?.get('selectionGroups')?.toJSON(),
+      ).toEqual({ [group1]: [element2, element3] });
+    });
+
+    it('should ungroup only the outer selection group when a single nested selection group is selected', () => {
+      const [addGroup0, group0] = generateAddSelectionGroup(slide0, [
+        element0,
+        element1,
+      ]);
+      document.performChange(addGroup0);
+      const [addGroup1] = generateAddSelectionGroup(slide0, [group0, element2]);
+      document.performChange(addGroup1);
+
+      slideInstance.toggleSelectionGroup([element0, element1, element2]);
+
+      expect(
+        getSlide(document.getData(), slide0)?.get('selectionGroups')?.toJSON(),
+      ).toEqual({ [group0]: [element0, element1] });
+    });
+
+    it('should group when only ungrouped elements are selected', () => {
+      slideInstance.toggleSelectionGroup([element0, element1]);
+
+      expect(
+        Object.values(
+          getSlide(document.getData(), slide0)
+            ?.get('selectionGroups')
+            ?.toJSON() ?? {},
+        ),
+      ).toEqual([[element0, element1]]);
+    });
+
+    it('should nest into a new selection group when a selection group and an element are selected', () => {
+      const [addGroup0, group0] = generateAddSelectionGroup(slide0, [
+        element0,
+        element1,
+      ]);
+      document.performChange(addGroup0);
+
+      slideInstance.toggleSelectionGroup([element0, element1, element2]);
+
+      expect(
+        Object.values(
+          getSlide(document.getData(), slide0)
+            ?.get('selectionGroups')
+            ?.toJSON() ?? {},
+        ),
+      ).toEqual([
+        [element0, element1],
+        [group0, element2],
+      ]);
+    });
+
+    it('should nest into a new selection group when multiple selection groups are selected', () => {
+      const [addGroup0, group0] = generateAddSelectionGroup(slide0, [
+        element0,
+        element1,
+      ]);
+      document.performChange(addGroup0);
+      const [addGroup1, group1] = generateAddSelectionGroup(slide0, [
+        element2,
+        element3,
+      ]);
+      document.performChange(addGroup1);
+
+      slideInstance.toggleSelectionGroup([
+        element0,
+        element1,
+        element2,
+        element3,
+      ]);
+
+      expect(
+        Object.values(
+          getSlide(document.getData(), slide0)
+            ?.get('selectionGroups')
+            ?.toJSON() ?? {},
+        ),
+      ).toEqual([
+        [element0, element1],
+        [element2, element3],
+        [group0, group1],
+      ]);
+    });
+
+    it('should ignore frames, unknown and duplicate elements when grouping', () => {
+      slideInstance.toggleSelectionGroup([
+        frame0,
+        element0,
+        element0,
+        'not-exists',
+        element1,
+      ]);
+
+      expect(
+        Object.values(
+          getSlide(document.getData(), slide0)
+            ?.get('selectionGroups')
+            ?.toJSON() ?? {},
+        ),
+      ).toEqual([[element0, element1]]);
+    });
+
+    it('should not group less than two elements', () => {
+      slideInstance.toggleSelectionGroup([]);
+      slideInstance.toggleSelectionGroup([element0]);
+      slideInstance.toggleSelectionGroup([frame0, element0]);
+
+      expect(
+        getSlide(document.getData(), slide0)?.get('selectionGroups')?.toJSON(),
+      ).toEqual({});
+    });
+
+    it('should throw when toggling a selection group on a locked slide', () => {
+      slideInstance.lockSlide();
+
+      expect(() =>
+        slideInstance.toggleSelectionGroup([element0, element1]),
+      ).toThrow('Can not modify slide, slide is locked');
+    });
+
+    it('should check if elements are a whole selection group', () => {
+      const [addGroup0, group0] = generateAddSelectionGroup(slide0, [
+        element0,
+        element1,
+      ]);
+      document.performChange(addGroup0);
+      const [addGroup1] = generateAddSelectionGroup(slide0, [group0, element2]);
+      document.performChange(addGroup1);
+
+      expect(
+        slideInstance.isWholeSelectionGroup([element0, element1, element2]),
+      ).toBe(true);
+      expect(
+        slideInstance.isWholeSelectionGroup([
+          frame0,
+          element0,
+          element1,
+          element2,
+        ]),
+      ).toBe(true);
+      expect(
+        slideInstance.isWholeSelectionGroup([
+          element0,
+          element1,
+          element2,
+          element3,
+        ]),
+      ).toBe(false);
+      expect(slideInstance.isWholeSelectionGroup([element3])).toBe(false);
+      expect(slideInstance.isWholeSelectionGroup([])).toBe(false);
+    });
+
+    it('should not be a whole selection group if there are multiple ones', () => {
+      const [addGroup0] = generateAddSelectionGroup(slide0, [
+        element0,
+        element1,
+      ]);
+      document.performChange(addGroup0);
+      const [addGroup1] = generateAddSelectionGroup(slide0, [
+        element2,
+        element3,
+      ]);
+      document.performChange(addGroup1);
+
+      expect(
+        slideInstance.isWholeSelectionGroup([
+          element0,
+          element1,
+          element2,
+          element3,
+        ]),
+      ).toBe(false);
+    });
+
+    it('should expand elements to all elements of their root selection groups', () => {
+      const [addGroup0, group0] = generateAddSelectionGroup(slide0, [
+        element0,
+        element1,
+      ]);
+      document.performChange(addGroup0);
+      const [addGroup1] = generateAddSelectionGroup(slide0, [group0, element2]);
+      document.performChange(addGroup1);
+
+      expect(
+        slideInstance.expandToSelectionGroups([element3, element1, element0]),
+      ).toEqual([element3, element0, element1, element2]);
+    });
+
+    it('should select the whole selection group when an element is selected', () => {
+      const [addGroup0] = generateAddSelectionGroup(slide0, [
+        element0,
+        element1,
+      ]);
+      document.performChange(addGroup0);
+
+      slideInstance.setActiveElementId(element1);
+
+      expect(slideInstance.getActiveElementIds()).toEqual([element0, element1]);
+    });
+
+    it('should select whole selection groups when multiple elements are selected', () => {
+      const [addGroup0] = generateAddSelectionGroup(slide0, [
+        element0,
+        element1,
+      ]);
+      document.performChange(addGroup0);
+
+      slideInstance.setActiveElementIds([element2, element1]);
+
+      expect(slideInstance.getActiveElementIds()).toEqual([
+        element2,
+        element0,
+        element1,
+      ]);
+    });
+
+    it('should add and unselect whole selection groups', async () => {
+      const [addGroup0] = generateAddSelectionGroup(slide0, [
+        element0,
+        element1,
+      ]);
+      document.performChange(addGroup0);
+
+      const observedActiveElements = firstValueFrom(
+        slideInstance.observeActiveElementIds().pipe(take(4), toArray()),
+      );
+
+      slideInstance.addActiveElementId(element2);
+      slideInstance.addActiveElementId(element1);
+      slideInstance.unselectActiveElementId(element0);
+
+      expect(await observedActiveElements).toEqual([
+        [],
+        [element2],
+        [element2, element0, element1],
+        [element2],
+      ]);
+    });
+
+    it('should select a single element again after its selection group is ungrouped', () => {
+      const [addGroup0] = generateAddSelectionGroup(slide0, [
+        element0,
+        element1,
+      ]);
+      document.performChange(addGroup0);
+
+      slideInstance.setActiveElementId(element0);
+      expect(slideInstance.getActiveElementIds()).toEqual([element0, element1]);
+
+      slideInstance.toggleSelectionGroup([element0, element1]);
+      slideInstance.setActiveElementId(element0);
+
+      expect(slideInstance.getActiveElementIds()).toEqual([element0]);
+    });
+
+    it('should expand the active elements when another user groups one of them', async () => {
+      slideInstance.setActiveElementId(element0);
+
+      const observedActiveElements = firstValueFrom(
+        slideInstance.observeActiveElementIds().pipe(take(2), toArray()),
+      );
+
+      const [addGroup0] = generateAddSelectionGroup(slide0, [
+        element0,
+        element1,
+      ]);
+      document.performChange(addGroup0);
+
+      // tests selectionGroupsObservable
+      // 2. keep the "whole group selected" rule true after group changes
+
+      expect(slideInstance.getActiveElementIds()).toEqual([element0, element1]);
+      expect(await observedActiveElements).toEqual([
+        [element0],
+        [element0, element1],
+      ]);
+    });
+
+    it('should return all elements sharing the same root selection group', () => {
+      const [addGroup0, group0] = generateAddSelectionGroup(slide0, [
+        element0,
+        element1,
+      ]);
+      document.performChange(addGroup0);
+      const [addGroup1] = generateAddSelectionGroup(slide0, [group0, element2]);
+      document.performChange(addGroup1);
+
+      expect(
+        slideInstance.getAllElementIdsSharingSameRootGroup(element0),
+      ).toEqual(new Set([element0, element1, element2]));
+      expect(
+        slideInstance.getAllElementIdsSharingSameRootGroup(element3),
+      ).toBeUndefined();
+    });
+
+    it('should refresh cached selection groups when the document changes', () => {
+      expect(
+        slideInstance.getAllElementIdsSharingSameRootGroup(element0),
+      ).toBeUndefined();
+
+      const [addGroup0] = generateAddSelectionGroup(slide0, [
+        element0,
+        element1,
+      ]);
+      document.performChange(addGroup0);
+
+      expect(
+        slideInstance.getAllElementIdsSharingSameRootGroup(element0),
+      ).toEqual(new Set([element0, element1]));
+    });
+
+    it('should return only the selection groups of given elements', () => {
+      const [addGroup0, group0] = generateAddSelectionGroup(slide0, [
+        element0,
+        element1,
+      ]);
+      document.performChange(addGroup0);
+      const [addGroup1] = generateAddSelectionGroup(slide0, [
+        element2,
+        element3,
+      ]);
+      document.performChange(addGroup1);
+
+      expect(
+        slideInstance.getSelectionGroupsOfElements([element0, element1]),
+      ).toEqual({ [group0]: [element0, element1] });
+    });
+
+    it('should return only the part of nested selection groups that contains given elements', () => {
+      const [element4, element5, element6] = slideInstance.addElements([
+        mockLineElement(),
+        mockLineElement(),
+        mockLineElement(),
+      ]);
+
+      // outer
+      // ├── inner0
+      // │   ├── element0
+      // │   └── element1
+      // ├── inner1
+      // │   ├── element2
+      // │   └── element3
+      // └── element4
+      // other
+      // ├── element5
+      // └── element6
+      const [addInner0, inner0] = generateAddSelectionGroup(slide0, [
+        element0,
+        element1,
+      ]);
+      document.performChange(addInner0);
+      const [addInner1, inner1] = generateAddSelectionGroup(slide0, [
+        element2,
+        element3,
+      ]);
+      document.performChange(addInner1);
+      const [addOuter, outer] = generateAddSelectionGroup(slide0, [
+        inner0,
+        inner1,
+        element4,
+      ]);
+      document.performChange(addOuter);
+      const [addOther, other] = generateAddSelectionGroup(slide0, [
+        element5,
+        element6,
+      ]);
+      document.performChange(addOther);
+
+      // all elements of outer: complete hierarchy without other
+      expect(
+        slideInstance.getSelectionGroupsOfElements([
+          element0,
+          element1,
+          element2,
+          element3,
+          element4,
+        ]),
+      ).toEqual({
+        [inner0]: [element0, element1],
+        [inner1]: [element2, element3],
+        [outer]: [inner0, inner1, element4],
+      });
+
+      // some elements: no inner1, no children that are not given
+      expect(
+        slideInstance.getSelectionGroupsOfElements([
+          element0,
+          element4,
+          element5,
+        ]),
+      ).toEqual({
+        [inner0]: [element0],
+        [outer]: [inner0, element4],
+        [other]: [element5],
+      });
+    });
+
+    it('should add elements with nested selection groups using new ids', () => {
+      const [newElement0, newElement1, newElement2] =
+        slideInstance.addElementsWithRelations(
+          {
+            'copied-0': mockLineElement(),
+            'copied-1': mockLineElement(),
+            'copied-2': mockLineElement(),
+          },
+          {
+            'copied-inner': ['copied-0', 'copied-1'],
+            'copied-outer': ['copied-inner', 'copied-2'],
+          },
+        );
+
+      const groups = slideInstance.getSelectionGroupsOfElements([
+        newElement0,
+        newElement1,
+        newElement2,
+      ]);
+      const [innerGroup, outerGroup] = Object.keys(groups);
+
+      expect(groups).toEqual({
+        [innerGroup]: [newElement0, newElement1],
+        [outerGroup]: [innerGroup, newElement2],
+      });
+      expect(
+        getSlide(document.getData(), slide0)?.get('selectionGroups')?.toJSON(),
+      ).toEqual(groups);
+      expect(innerGroup).not.toBe('copied-inner');
+      expect(outerGroup).not.toBe('copied-outer');
+    });
+
+    it('should not modify existing selection groups when adding copies of them', () => {
+      const [addInner, inner] = generateAddSelectionGroup(slide0, [
+        element0,
+        element1,
+      ]);
+      document.performChange(addInner);
+      const [addOuter, outer] = generateAddSelectionGroup(slide0, [
+        inner,
+        element2,
+      ]);
+      document.performChange(addOuter);
+
+      const [newElement0, newElement1, newElement2] =
+        slideInstance.addElementsWithRelations(
+          {
+            [element0]: mockLineElement(),
+            [element1]: mockLineElement(),
+            [element2]: mockLineElement(),
+          },
+          { [inner]: [element0, element1], [outer]: [inner, element2] },
+        );
+
+      const newGroups = slideInstance.getSelectionGroupsOfElements([
+        newElement0,
+        newElement1,
+        newElement2,
+      ]);
+      const [newInner, newOuter] = Object.keys(newGroups);
+
+      expect(newGroups).toEqual({
+        [newInner]: [newElement0, newElement1],
+        [newOuter]: [newInner, newElement2],
+      });
+      expect(
+        getSlide(document.getData(), slide0)?.get('selectionGroups')?.toJSON(),
+      ).toEqual({
+        [inner]: [element0, element1],
+        [outer]: [inner, element2],
+        ...newGroups,
+      });
+    });
+
+    it('should filter out unknown elements from added selection groups', () => {
+      const [newElement0, newElement1] = slideInstance.addElementsWithRelations(
+        { 'copied-0': mockLineElement(), 'copied-1': mockLineElement() },
+        { 'copied-group': ['copied-0', 'copied-1', 'not-exists'] },
+      );
+
+      expect(
+        Object.values(
+          getSlide(document.getData(), slide0)
+            ?.get('selectionGroups')
+            ?.toJSON() ?? {},
+        ),
+      ).toEqual([[newElement0, newElement1]]);
+    });
+
+    it('should not add selection groups with less than two known elements', () => {
+      slideInstance.addElementsWithRelations(
+        { 'copied-0': mockLineElement() },
+        { 'copied-group': ['copied-0', 'not-exists'] },
+      );
+
+      expect(
+        getSlide(document.getData(), slide0)?.get('selectionGroups')?.toJSON(),
+      ).toEqual({});
+    });
+
+    it('should add only the inner selection group when the outer one has no other known children', () => {
+      const [newElement0, newElement1] = slideInstance.addElementsWithRelations(
+        { 'copied-0': mockLineElement(), 'copied-1': mockLineElement() },
+        {
+          'copied-inner': ['copied-0', 'copied-1'],
+          'copied-outer': ['copied-inner', 'not-exists'],
+        },
+      );
+
+      expect(
+        Object.values(
+          getSlide(document.getData(), slide0)
+            ?.get('selectionGroups')
+            ?.toJSON() ?? {},
+        ),
+      ).toEqual([[newElement0, newElement1]]);
+    });
+
+    it('should undo adding elements with selection groups in one step', () => {
+      document.getUndoManager().clear();
+
+      slideInstance.addElementsWithRelations(
+        { 'copied-0': mockLineElement(), 'copied-1': mockLineElement() },
+        { 'copied-group': ['copied-0', 'copied-1'] },
+      );
+      document.getUndoManager().undo();
+
+      expect(
+        getSlide(document.getData(), slide0)?.get('selectionGroups')?.toJSON(),
+      ).toEqual({});
+      expect(slideInstance.getElementIds()).toEqual([
+        frame0,
+        element0,
+        element1,
+        element2,
+        element3,
+      ]);
+    });
   });
 });

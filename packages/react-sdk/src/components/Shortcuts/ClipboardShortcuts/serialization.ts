@@ -184,8 +184,8 @@ function getValidSelectionGroups(
   }
 
   const tree = buildSelectionGroupTree(
-    Object.entries(selectionGroups as Record<string, string[]>),
-    (id) => Object.hasOwn(elements, id) && elements[id].type !== 'frame',
+    selectionGroups as Record<string, string[]>,
+    elements,
   );
   const result = convertSelectionGroupTreeToSelectionGroup(tree);
 

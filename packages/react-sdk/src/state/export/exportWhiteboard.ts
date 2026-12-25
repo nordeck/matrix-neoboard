@@ -27,9 +27,10 @@ import {
   ImageElement,
   WhiteboardDocument,
   WhiteboardDocumentVersion,
+  buildSelectionGroupTreeFromDoc,
+  convertSelectionGroupTreeToSelectionGroup,
   getElement,
   getNormalizedElementIds,
-  getNormalizedSelectionGroups,
   getNormalizedSlideIds,
   getSlideLock,
 } from '../crdt';
@@ -71,27 +72,25 @@ export async function exportWhiteboard(
           }
         }
 
-        const { children: selectionGroups } = getNormalizedSelectionGroups(
-          doc,
-          slideId,
+        const selectionGroups = Object.entries(
+          convertSelectionGroupTreeToSelectionGroup(
+            buildSelectionGroupTreeFromDoc(doc, slideId),
+          ),
         );
-        // Children that are elements must be exported with their id
-        const groupMemberIds: string[] = [];
-        for (const childIds of selectionGroups.values()) {
-          for (const childId of childIds) {
-            if (!selectionGroups.has(childId)) groupMemberIds.push(childId);
-          }
-        }
+        // Members can be elements or groups, elements must be exported with their id
+        const groupMemberIds = selectionGroups.flatMap(
+          ([_, members]) => members,
+        );
 
         const slide: SlideExport = {
           elements: getExportElements(elements, groupMemberIds),
           lock: getSlideLock(doc, slideId) ? {} : undefined,
         };
 
-        if (selectionGroups.size > 0) {
-          slide.selectionGroups = [...selectionGroups].map(([id, members]) => ({
+        if (selectionGroups.length > 0) {
+          slide.selectionGroups = selectionGroups.map(([id, members]) => ({
             id,
-            members: [...members],
+            members,
           }));
         }
 

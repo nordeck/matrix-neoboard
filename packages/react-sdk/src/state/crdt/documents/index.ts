@@ -57,6 +57,7 @@ export type {
   TextAlignment,
 } from './elements';
 export {
+  buildSelectionGroupTreeFromDoc,
   generateAddElement,
   generateAddElements,
   generateAddSelectionGroup,
@@ -82,7 +83,6 @@ export {
   getFrameElementIds,
   getNormalizedElementIds,
   getNormalizedFrameElementIds,
-  getNormalizedSelectionGroups,
   getNormalizedSlideIds,
   getPurgeableSelectionGroupIdsOfSlide,
   getSlide,
@@ -104,7 +104,6 @@ export {
   convertSelectionGroupTreeToSelectionGroup,
   createEmptySelectionGroupTree,
   getPurgeableSelectionGroupIds,
-  getSelectionGroupLeafElementIds,
   getSelectionGroupSubtree,
   getTopLevelItemIds,
 } from './selectionGroupTree';

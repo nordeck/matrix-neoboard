@@ -377,4 +377,72 @@ describe('isValidWhiteboardExportDocument', () => {
       }),
     ).toBe(false);
   });
+
+  describe('selection groups', () => {
+    it.each<{ selectionGroups: unknown }>([
+      { selectionGroups: [] },
+      {
+        selectionGroups: [
+          { id: 'group-0', members: ['element-0', 'element-1'] },
+        ],
+      },
+      {
+        selectionGroups: [
+          { id: 'group-0', members: ['element-0', 'element-1'] },
+          { id: 'group-1', members: ['group-0', 'element-2'] },
+        ],
+      },
+      {
+        selectionGroups: [
+          {
+            id: 'group-0',
+            members: ['element-0', 'element-1'],
+            name: 'tmp',
+          },
+        ],
+      },
+    ])('should accept %j', ({ selectionGroups }) => {
+      expect(
+        isValidWhiteboardExportDocument(WhiteboardDocumentVersion.v1, {
+          version: 'net.nordeck.whiteboard@v2',
+          whiteboard: { slides: [{ elements: [], selectionGroups }] },
+        }),
+      ).toBe(true);
+    });
+
+    it.each<{ selectionGroups: unknown }>([
+      { selectionGroups: null },
+      { selectionGroups: 111 },
+      { selectionGroups: {} },
+      { selectionGroups: [null] },
+      { selectionGroups: [111] },
+      { selectionGroups: [{ members: ['element-0', 'element-1'] }] },
+      { selectionGroups: [{ id: null, members: ['element-0', 'element-1'] }] },
+      { selectionGroups: [{ id: 111, members: ['element-0', 'element-1'] }] },
+      {
+        selectionGroups: [
+          { id: '__proto__', members: ['element-0', 'element-1'] },
+        ],
+      },
+      {
+        selectionGroups: [
+          { id: 'constructor', members: ['element-0', 'element-1'] },
+        ],
+      },
+      { selectionGroups: [{ id: 'group-0' }] },
+      { selectionGroups: [{ id: 'group-0', members: null }] },
+      { selectionGroups: [{ id: 'group-0', members: 111 }] },
+      { selectionGroups: [{ id: 'group-0', members: [null] }] },
+      { selectionGroups: [{ id: 'group-0', members: [111] }] },
+      { selectionGroups: [{ id: 'group-0', members: ['__proto__'] }] },
+      { selectionGroups: [{ id: 'group-0', members: ['constructor'] }] },
+    ])('should reject %j', ({ selectionGroups }) => {
+      expect(
+        isValidWhiteboardExportDocument(WhiteboardDocumentVersion.v1, {
+          version: 'net.nordeck.whiteboard@v2',
+          whiteboard: { slides: [{ elements: [], selectionGroups }] },
+        }),
+      ).toBe(false);
+    });
+  });
 });

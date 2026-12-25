@@ -17,10 +17,13 @@
 import { getEnvironment } from '@matrix-widget-toolkit/mui';
 import { MockedWidgetApi, mockWidgetApi } from '@matrix-widget-toolkit/testing';
 import { render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { ComponentType, PropsWithChildren } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  mockEllipseElement,
   mockFrameElement,
+  mockLineElement,
   mockWhiteboardManager,
   WhiteboardTestingContextProvider,
 } from '../../../lib/testUtils';
@@ -326,7 +329,17 @@ describe('<DuplicateActiveElementButton />', () => {
     widgetApi = mockWidgetApi();
 
     const { whiteboardManager } = mockWhiteboardManager({
-      slides: [['slide-0', [['element-0', mockFrameElement()]]]],
+      slides: [
+        [
+          'slide-0',
+          [
+            ['element-0', mockFrameElement()],
+            ['element-1', mockLineElement()],
+            ['element-2', mockEllipseElement()],
+            ['element-3', mockEllipseElement()],
+          ],
+        ],
+      ],
     });
     slide = whiteboardManager
       .getActiveWhiteboardInstance()!
@@ -352,5 +365,59 @@ describe('<DuplicateActiveElementButton />', () => {
     expect(
       screen.queryByRole('button', { name: 'Duplicate the active element' }),
     ).not.toBeInTheDocument();
+  });
+
+  describe('selection groups', () => {
+    it('should duplicate nested selection groups', async () => {
+      // outer
+      // ├── inner
+      // │   ├── element-1
+      // │   └── element-2
+      // └── element-3
+      slide.toggleSelectionGroup(['element-1', 'element-2']);
+      slide.toggleSelectionGroup(['element-1', 'element-2', 'element-3']);
+      slide.setActiveElementIds(['element-1', 'element-2', 'element-3']);
+      const selectionGroups = slide.getSelectionGroupsOfElements([
+        'element-1',
+        'element-2',
+        'element-3',
+      ]);
+      expect(Object.keys(selectionGroups)).toHaveLength(2);
+
+      render(<DuplicateActiveElementButton />, { wrapper: Wrapper });
+
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Duplicate the active elements' }),
+      );
+
+      const elementIds = slide.getElementIds();
+      expect(elementIds).toHaveLength(7);
+
+      // the duplicated elements are in new groups with the same hierarchy
+      const [newElement1, newElement2, newElement3] = elementIds.slice(4);
+      const newGroups = slide.getSelectionGroupsOfElements([
+        newElement1,
+        newElement2,
+        newElement3,
+      ]);
+      const [newInner, newOuter] = [newElement1, newElement3].map((elementId) =>
+        Object.keys(newGroups).find((groupId) =>
+          newGroups[groupId].includes(elementId),
+        )!,
+      );
+      expect(newGroups).toEqual({
+        [newInner]: [newElement1, newElement2],
+        [newOuter]: [newInner, newElement3],
+      });
+
+      // the original groups are not changed
+      expect(
+        slide.getSelectionGroupsOfElements([
+          'element-1',
+          'element-2',
+          'element-3',
+        ]),
+      ).toEqual(selectionGroups);
+    });
   });
 });

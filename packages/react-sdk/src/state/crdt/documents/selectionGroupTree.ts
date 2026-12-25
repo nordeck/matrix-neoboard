@@ -14,9 +14,26 @@
  * limitations under the License.
  */
 
+import { Element } from './elements';
+
 /**
- * Hierarchy of selection groups for fast group queries. A group's children are element ids
- * and/or group ids. Every item (element or group) has at most one parent.
+ * Hierarchy of selection groups for fast group queries and lookups (cache).
+ * A group's children are element ids and/or group ids.
+ * Every item (element or group) has at most one parent.
+ *
+ * Example: { inner: ['e0', 'e1'], outer: ['inner', 'e2'] }
+ *
+ * outer
+ * ├── inner
+ * │   ├── e0
+ * │   └── e1
+ * └── e2
+ *
+ * children:     inner -> [e0, e1], outer -> [inner, e2]
+ * parent:       e0 -> inner, e1 -> inner, inner -> outer, e2 -> outer
+ * roots:        [outer]
+ * rootOf:       e0 -> outer, e1 -> outer, e2 -> outer
+ * rootElements: outer -> {e0, e1, e2}
  */
 export type SelectionGroupTree = {
   /** Valid direct children (elements and reachable, non-empty groups). */
@@ -70,36 +87,36 @@ export function cheapCompareSelectionGroupTrees(
 }
 
 /**
- * Builds the selection group hierarchy from raw group data.
+ * Builds the lookup tree from raw document groups (groupId -> child ids).
  *
- * - Child ids are resolved by lookup: `isMemberElement(id)` -> element,
- *   an existing group id -> group, otherwise the id is ignored.
+ * - Child ids are resolved by lookup: an element in `elements` (not a
+ *   frame) -> element, an existing group id -> group, otherwise the id is
+ *   ignored.
  * - Conflicting claims: lowest groupId wins.
  * - Groups without leaf elements are dropped.
  * - Groups in a cycle are never reachable from a root and are ignored.
  */
 export function buildSelectionGroupTree(
-  rawGroups: Iterable<[string, unknown]>,
-  isMemberElement: (id: string) => boolean,
+  groups: Record<string, string[]>,
+  elements: Record<string, { type: Element['type'] }>,
 ): SelectionGroupTree {
-  const raw = new Map<string, unknown>(rawGroups);
-  const sortedGroupIds = [...raw.keys()].sort();
+  const isMemberElement = (id: string) =>
+    Object.hasOwn(elements, id) && elements[id].type !== 'frame';
+  const isGroup = (id: string) => Object.hasOwn(groups, id);
+  const sortedGroupIds = Object.keys(groups).sort();
 
-  // 1. Claim parents, first claim wins
+  // 1. Claim parents, lowest groupId claim wins
   const parent = new Map<string, string>();
   const claimedChildren = new Map<string, string[]>();
 
   for (const groupId of sortedGroupIds) {
-    const childIds = raw.get(groupId);
     const claimed: string[] = [];
     claimedChildren.set(groupId, claimed);
 
-    if (!Array.isArray(childIds)) continue;
-
-    for (const childId of childIds) {
-      if (typeof childId !== 'string' || childId === groupId) continue;
+    for (const childId of groups[groupId]) {
+      if (childId === groupId) continue;
       if (parent.has(childId)) continue;
-      if (!isMemberElement(childId) && !raw.has(childId)) continue;
+      if (!isMemberElement(childId) && !isGroup(childId)) continue;
 
       parent.set(childId, groupId);
       claimed.push(childId);
@@ -109,7 +126,7 @@ export function buildSelectionGroupTree(
   // 2. Roots are groups without a parent
   const roots = sortedGroupIds.filter((groupId) => !parent.has(groupId));
 
-  // 3. Depth-first search from every root, post-order, collecting leaves
+  // 3. Depth-first search from every root, post-order, collecting elements that belong to root group
   const children = new Map<string, string[]>();
   const rootOf = new Map<string, string>();
   const rootElements = new Map<string, Set<string>>();
@@ -123,7 +140,7 @@ export function buildSelectionGroupTree(
     const leaves: string[] = [];
 
     for (const childId of claimedChildren.get(groupId) ?? []) {
-      if (raw.has(childId)) {
+      if (isGroup(childId)) {
         // Guard against cycles.
         if (visited.has(childId)) continue;
         const childLeaves = visit(childId);
@@ -157,7 +174,7 @@ export function buildSelectionGroupTree(
   for (const [childId, parentId] of parent) {
     if (
       !children.has(parentId) ||
-      (raw.has(childId) && !children.has(childId))
+      (isGroup(childId) && !children.has(childId))
     ) {
       parent.delete(childId);
     }
@@ -191,30 +208,6 @@ export function getTopLevelItemIds(
     result.add(tree.rootOf.get(elementId) ?? elementId);
   }
   return [...result];
-}
-
-/** All leaf elements of a group, also for inner groups. */
-export function getSelectionGroupLeafElementIds(
-  tree: SelectionGroupTree,
-  groupId: string,
-): string[] {
-  const rootElements = tree.rootElements.get(groupId);
-  if (rootElements) {
-    return [...rootElements];
-  }
-
-  const leaves: string[] = [];
-  const stack = [groupId];
-  while (stack.length > 0) {
-    const id = stack.pop() as string;
-    const childIds = tree.children.get(id);
-    if (!childIds) continue;
-    for (const childId of childIds) {
-      if (tree.children.has(childId)) stack.push(childId);
-      else leaves.push(childId);
-    }
-  }
-  return leaves;
 }
 
 /**

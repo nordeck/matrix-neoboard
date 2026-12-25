@@ -31,7 +31,10 @@ import {
   createWhiteboardDocument,
   Element,
   generateAddElement,
+  generateAddSelectionGroup,
+  generateAddSelectionGroups,
   generateAddSlide,
+  generateInitializeSelectionGroup,
   generateLockSlide,
   generateMoveElement,
   generateMoveSlide,
@@ -528,6 +531,198 @@ describe('convertWhiteboardToExportFormat', () => {
       whiteboard: {
         slides: [{ elements: [mockCurveElement()] }],
       },
+    });
+  });
+
+  describe('selection groups', () => {
+    it('should export selection groups and ids of grouped elements', async () => {
+      const document = createWhiteboardDocument(WhiteboardDocumentVersion.v1);
+      document.performChange(generateInitializeSelectionGroup(slide0));
+
+      const [addElement0, element0] = generateAddElement(
+        slide0,
+        mockLineElement(),
+      );
+      document.performChange(addElement0);
+      const [addElement1, element1] = generateAddElement(
+        slide0,
+        mockLineElement(),
+      );
+      document.performChange(addElement1);
+      // not grouped, exported without an id
+      const [addElement2] = generateAddElement(slide0, mockLineElement());
+      document.performChange(addElement2);
+
+      const [addGroup0, group0] = generateAddSelectionGroup(slide0, [
+        element0,
+        element1,
+      ]);
+      document.performChange(addGroup0);
+
+      expect(
+        await exportWhiteboard(
+          WhiteboardDocumentVersion.v1,
+          document.getData(),
+          mockWidgetApi(),
+        ),
+      ).toEqual({
+        version: 'net.nordeck.whiteboard@v2',
+        whiteboard: {
+          slides: [
+            {
+              elements: [
+                { id: element0, ...mockLineElement() },
+                { id: element1, ...mockLineElement() },
+                mockLineElement(),
+              ],
+              selectionGroups: [{ id: group0, members: [element0, element1] }],
+            },
+          ],
+        },
+      });
+    });
+
+    it('should export nested selection groups', async () => {
+      const document = createWhiteboardDocument(WhiteboardDocumentVersion.v1);
+      document.performChange(generateInitializeSelectionGroup(slide0));
+
+      const [addElement0, element0] = generateAddElement(
+        slide0,
+        mockLineElement(),
+      );
+      document.performChange(addElement0);
+      const [addElement1, element1] = generateAddElement(
+        slide0,
+        mockLineElement(),
+      );
+      document.performChange(addElement1);
+      const [addElement2, element2] = generateAddElement(
+        slide0,
+        mockLineElement(),
+      );
+      document.performChange(addElement2);
+
+      document.performChange(
+        generateAddSelectionGroups(slide0, {
+          'group-0': [element0, element1],
+          'group-1': ['group-0', element2],
+        }),
+      );
+
+      expect(
+        await exportWhiteboard(
+          WhiteboardDocumentVersion.v1,
+          document.getData(),
+          mockWidgetApi(),
+        ),
+      ).toEqual({
+        version: 'net.nordeck.whiteboard@v2',
+        whiteboard: {
+          slides: [
+            {
+              elements: [
+                { id: element0, ...mockLineElement() },
+                { id: element1, ...mockLineElement() },
+                { id: element2, ...mockLineElement() },
+              ],
+              selectionGroups: [
+                { id: 'group-0', members: [element0, element1] },
+                { id: 'group-1', members: ['group-0', element2] },
+              ],
+            },
+          ],
+        },
+      });
+    });
+
+    it('should not export unknown elements and empty selection groups', async () => {
+      const document = createWhiteboardDocument(WhiteboardDocumentVersion.v1);
+      document.performChange(generateInitializeSelectionGroup(slide0));
+
+      const [addElement0, element0] = generateAddElement(
+        slide0,
+        mockLineElement(),
+      );
+      document.performChange(addElement0);
+      const [addElement1, element1] = generateAddElement(
+        slide0,
+        mockLineElement(),
+      );
+      document.performChange(addElement1);
+
+      document.performChange(
+        generateAddSelectionGroups(slide0, {
+          'group-0': [element0, element1, 'not-exists'],
+          'group-1': [],
+        }),
+      );
+
+      expect(
+        await exportWhiteboard(
+          WhiteboardDocumentVersion.v1,
+          document.getData(),
+          mockWidgetApi(),
+        ),
+      ).toEqual({
+        version: 'net.nordeck.whiteboard@v2',
+        whiteboard: {
+          slides: [
+            {
+              elements: [
+                { id: element0, ...mockLineElement() },
+                { id: element1, ...mockLineElement() },
+              ],
+              selectionGroups: [
+                { id: 'group-0', members: [element0, element1] },
+              ],
+            },
+          ],
+        },
+      });
+    });
+
+    it('should not export selection groups with one member', async () => {
+      const document = createWhiteboardDocument(WhiteboardDocumentVersion.v1);
+      document.performChange(generateInitializeSelectionGroup(slide0));
+
+      const [addElement0, element0] = generateAddElement(
+        slide0,
+        mockLineElement(),
+      );
+      document.performChange(addElement0);
+      const [addGroup0] = generateAddSelectionGroup(slide0, [element0]);
+      document.performChange(addGroup0);
+
+      expect(
+        await exportWhiteboard(
+          WhiteboardDocumentVersion.v1,
+          document.getData(),
+          mockWidgetApi(),
+        ),
+      ).toEqual({
+        version: 'net.nordeck.whiteboard@v2',
+        whiteboard: {
+          slides: [{ elements: [mockLineElement()] }],
+        },
+      });
+    });
+
+    it('should not export selection groups if there are none', async () => {
+      const document = createWhiteboardDocument(WhiteboardDocumentVersion.v1);
+      document.performChange(generateInitializeSelectionGroup(slide0));
+
+      expect(
+        await exportWhiteboard(
+          WhiteboardDocumentVersion.v1,
+          document.getData(),
+          mockWidgetApi(),
+        ),
+      ).toEqual({
+        version: 'net.nordeck.whiteboard@v2',
+        whiteboard: {
+          slides: [{ elements: [] }],
+        },
+      });
     });
   });
 });

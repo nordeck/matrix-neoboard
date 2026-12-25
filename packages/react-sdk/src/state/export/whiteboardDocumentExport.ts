@@ -93,8 +93,12 @@ const slideExportSchema = Joi.object<SlideExport, true>({
   lock: Joi.object().unknown(),
   selectionGroups: Joi.array().items(
     Joi.object({
-      id: Joi.string().required(),
-      members: Joi.array().items(Joi.string()).required(),
+      id: Joi.string()
+        .not(...disallowElementIds)
+        .required(),
+      members: Joi.array()
+        .items(Joi.string().not(...disallowElementIds))
+        .required(),
     }).unknown(),
   ),
 }).unknown();
