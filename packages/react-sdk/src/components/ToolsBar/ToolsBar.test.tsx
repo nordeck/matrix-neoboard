@@ -16,7 +16,7 @@
 
 import { getEnvironment } from '@matrix-widget-toolkit/mui';
 import { MockedWidgetApi, mockWidgetApi } from '@matrix-widget-toolkit/testing';
-import { render, screen, within } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import axe from 'axe-core';
 import { ComponentType, PropsWithChildren } from 'react';
@@ -299,5 +299,87 @@ describe('<ToolsBar/>', () => {
     await userEvent.click(selectTool);
 
     expect(screen.queryByRole('toolbar', { name: 'Pen' })).toBeNull();
+  });
+
+  describe('tooltip of a tool with a secondary toolbar', () => {
+    beforeEach(() => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    function setupUser() {
+      return userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    }
+
+    // Waits longer than the enter delay of the tooltip
+    function passTooltipEnterDelay() {
+      act(() => {
+        vi.advanceTimersByTime(1000);
+      });
+    }
+
+    function getTool(name: string) {
+      const radiogroup = within(
+        screen.getByRole('toolbar', { name: 'Tools' }),
+      ).getByRole('radiogroup', { name: 'Tools' });
+
+      return within(radiogroup).getByRole('radio', { name });
+    }
+
+    it('should not show the tooltip of the active pen tool, so that it does not cover the secondary toolbar', async () => {
+      const user = setupUser();
+      render(<ToolsBar />, { wrapper: Wrapper });
+
+      // inactive tools still show their tooltip
+      await user.hover(getTool('Rectangle'));
+      passTooltipEnterDelay();
+      expect(
+        screen.getByRole('tooltip', { name: 'Rectangle' }),
+      ).toBeInTheDocument();
+
+      // clicking the pen tool keeps the pointer on it
+      await user.click(getTool('Pen'));
+      passTooltipEnterDelay();
+
+      expect(screen.getByRole('toolbar', { name: 'Pen' })).toBeInTheDocument();
+      expect(screen.queryByRole('tooltip', { name: 'Pen' })).toBeNull();
+    });
+
+    it('should show the tooltip of the pen tool again once another tool is selected', async () => {
+      const user = setupUser();
+      render(<ToolsBar />, { wrapper: Wrapper });
+
+      await user.click(getTool('Pen'));
+      await user.click(getTool('Select'));
+
+      await user.hover(getTool('Pen'));
+      passTooltipEnterDelay();
+
+      expect(screen.getByRole('tooltip', { name: 'Pen' })).toBeInTheDocument();
+    });
+
+    it('should show the tooltip of the pen tool if the slide is locked', async () => {
+      const user = setupUser();
+      render(<ToolsBar />, { wrapper: Wrapper });
+
+      await user.click(getTool('Pen'));
+
+      act(() => {
+        whiteboardManager
+          .getActiveWhiteboardInstance()
+          ?.getSlide('slide-0')
+          .lockSlide();
+      });
+
+      expect(getTool('Pen')).toBeDisabled();
+
+      await user.hover(getTool('Pen'));
+      passTooltipEnterDelay();
+
+      expect(screen.getByRole('tooltip', { name: 'Pen' })).toBeInTheDocument();
+    });
   });
 });
