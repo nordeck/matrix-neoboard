@@ -15,7 +15,6 @@
  */
 
 import clamp from 'lodash/clamp';
-import { isDefined } from '../../../../lib';
 import {
   BoundingRect,
   calculateBoundingRectForElements,
@@ -24,10 +23,7 @@ import {
   PathElement,
   Point,
 } from '../../../../state';
-import {
-  ElementOverride,
-  ElementOverrideUpdate,
-} from '../../../ElementOverridesProvider';
+import { ElementOverrideUpdate } from '../../../ElementOverridesProvider';
 import { snapToGrid } from '../../Grid';
 import { gridCellSize } from '../../constants';
 import {
@@ -140,94 +136,125 @@ export function calculateElementOverrideUpdates(
 
 /**
  * Changes elements overrides to snap to the grid.
- * Connected path elements are resized to follow snapping changes of connected elements.
+ *
+ * The selection is snapped as a whole: a single snap offset is calculated so
+ * that the grabbed element snaps to the grid, and this offset is applied to
+ * every selected element. This keeps the relative positions of the selected
+ * elements intact, e.g. the offset between overlapping sticky notes.
+ * If the selection is not moved by one of its elements (e.g. by its border),
+ * the top-left most position of the selected elements is snapped instead.
+ * Connected path elements are resized to follow the snapped elements.
  *
  * @param elementOverrideUpdates elements overrides
  * @param elements selected elements with overrides
  * @param connectingPathElements not selected connecting paths
+ * @param grabbedElementId the element the selection is moved by, if any
  * @return elements overrides with snapping applied
  */
 export function snapToGridElementOverrideUpdates(
   elementOverrideUpdates: ElementOverrideUpdate[],
   elements: Elements,
   connectingPathElements: Record<string, PathElement>,
+  grabbedElementId?: string,
 ): ElementOverrideUpdate[] {
+  const snapDelta = calculateSnapToGridDelta(elements, grabbedElementId);
+
   return elementOverrideUpdates.map(({ elementId, elementOverride }) => {
-    let pathElement: PathElement | undefined;
-    let isPathElementSelected: boolean = false;
+    const element = elements[elementId];
 
-    if (elements[elementId]?.type === 'path') {
-      pathElement = elements[elementId];
-      isPathElementSelected = true;
-    } else if (connectingPathElements[elementId]) {
-      pathElement = connectingPathElements[elementId];
-    }
-
-    if (
-      pathElement &&
-      (pathElement.connectedElementStart || pathElement.connectedElementEnd) &&
-      elementOverride
-    ) {
-      const deltaPoints: (Point | undefined)[] = [];
-      const connectedElements = [
-        pathElement.connectedElementStart,
-        pathElement.connectedElementEnd,
-      ];
-      for (let i = 0; i < connectedElements.length; i++) {
-        const connectedElementId = connectedElements[i];
-
-        const connectedElement = connectedElementId
-          ? elements[connectedElementId]
-          : undefined;
-
-        let elementToFollow: Element | undefined;
-        if (connectedElement) {
-          elementToFollow = connectedElement;
-        } else if (isPathElementSelected) {
-          // find and use another connected selected element if any
-          elementToFollow = connectedElements
-            .map((elementId) => (elementId ? elements[elementId] : undefined))
-            .find(isDefined);
-        }
-
-        if (elementToFollow) {
-          deltaPoints.push({
-            x:
-              snapToGrid(elementToFollow.position.x, gridCellSize) -
-              elementToFollow.position.x,
-            y:
-              snapToGrid(elementToFollow.position.y, gridCellSize) -
-              elementToFollow.position.y,
-          });
-        } else {
-          deltaPoints.push(undefined);
-        }
-      }
-
-      let newOverride: ElementOverride;
-      if (deltaPoints.filter(isDefined).length > 0) {
-        newOverride = computeResizingConnectingPathElementOverDeltaPoints(
-          {
-            position: elementOverride.position ?? pathElement.position,
-            points: elementOverride.points ?? pathElement.points,
-          },
-          deltaPoints,
-        );
-      } else {
-        const x = snapToGrid(pathElement.position.x, gridCellSize);
-        const y = snapToGrid(pathElement.position.y, gridCellSize);
-        newOverride = { position: { x, y } };
-      }
-
+    if (element) {
+      const position = elementOverride?.position ?? element.position;
       return {
         elementId,
-        elementOverride: newOverride,
+        elementOverride: {
+          ...elementOverride,
+          position: {
+            x: position.x + snapDelta.x,
+            y: position.y + snapDelta.y,
+          },
+        },
       };
-    } else {
-      const element = elements[elementId];
-      const x = snapToGrid(element.position.x, gridCellSize);
-      const y = snapToGrid(element.position.y, gridCellSize);
-      return { elementId, elementOverride: { position: { x, y } } };
     }
+
+    const pathElement = connectingPathElements[elementId];
+
+    if (pathElement) {
+      return {
+        elementId,
+        elementOverride: computeResizingConnectingPathElementOverDeltaPoints(
+          {
+            position: elementOverride?.position ?? pathElement.position,
+            points: elementOverride?.points ?? pathElement.points,
+          },
+          [
+            pathElement.connectedElementStart &&
+            elements[pathElement.connectedElementStart]
+              ? snapDelta
+              : undefined,
+            pathElement.connectedElementEnd &&
+            elements[pathElement.connectedElementEnd]
+              ? snapDelta
+              : undefined,
+          ],
+        ),
+      };
+    }
+
+    return { elementId, elementOverride };
   });
+}
+
+/**
+ * Calculates the offset that snaps the selection to the grid.
+ *
+ * The position of the grabbed element is snapped, so the element under the
+ * cursor ends up on the grid. Without a grabbed element, the top-left most
+ * position of the elements is snapped.
+ *
+ * The element positions are used instead of the bounding rect, so that a
+ * single element snaps exactly like before, also when it is rotated.
+ *
+ * @param elements the elements to snap
+ * @param grabbedElementId the element the selection is moved by, if any
+ * @return the offset to apply to all elements
+ */
+function calculateSnapToGridDelta(
+  elements: Elements,
+  grabbedElementId: string | undefined,
+): Point {
+  const grabbedElement =
+    grabbedElementId !== undefined ? elements[grabbedElementId] : undefined;
+  const anchor = grabbedElement
+    ? grabbedElement.position
+    : findTopLeftMostPosition(Object.values(elements));
+
+  if (!anchor) {
+    return { x: 0, y: 0 };
+  }
+
+  return {
+    x: snapToGrid(anchor.x, gridCellSize) - anchor.x,
+    y: snapToGrid(anchor.y, gridCellSize) - anchor.y,
+  };
+}
+
+/**
+ * Finds the smallest x and the smallest y of the element positions.
+ *
+ * @param elements the elements
+ * @return the top-left most position, or undefined if there are no elements
+ */
+function findTopLeftMostPosition(elements: Element[]): Point | undefined {
+  if (elements.length === 0) {
+    return undefined;
+  }
+
+  let x = Infinity;
+  let y = Infinity;
+  for (const { position } of elements) {
+    x = Math.min(x, position.x);
+    y = Math.min(y, position.y);
+  }
+
+  return { x, y };
 }

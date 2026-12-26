@@ -280,6 +280,7 @@ export function MoveableElement({
             elementOverrideUpdates,
             elements,
             connectingPathElements,
+            elementId,
           )
         : elementOverrideUpdates;
 
@@ -316,6 +317,7 @@ export function MoveableElement({
     resizableProperties,
     elementAttachFrame,
     setElementAttachFrame,
+    elementId,
   ]);
 
   return (
