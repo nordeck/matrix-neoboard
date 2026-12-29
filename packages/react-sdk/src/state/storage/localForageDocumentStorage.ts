@@ -1,5 +1,5 @@
 /*
- * Copyright 2023 Nordeck IT + Consulting GmbH
+ * Copyright 2023-2026 Nordeck IT + Consulting GmbH
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -28,6 +28,19 @@ type LocalForage = ReturnType<typeof createInstance>;
  */
 const LRU_KEYS = 'lru';
 
+/** Name of the database that holds the document cache. */
+const DOCUMENT_CACHE_NAME = 'documentCache';
+
+/** Name of the store inside the document cache database. */
+const DOCUMENT_CACHE_STORE_NAME = 'documents';
+
+function createDocumentStore(): LocalForage {
+  return createInstance({
+    name: DOCUMENT_CACHE_NAME,
+    storeName: DOCUMENT_CACHE_STORE_NAME,
+  });
+}
+
 /**
  * A document storage that implements a least recently used (LRU) semantic on
  * top of local forage.
@@ -37,10 +50,7 @@ export class LocalForageDocumentStorage implements DocumentStorage {
   private readonly documentStore: LocalForage;
 
   constructor(private readonly cacheSize = 128) {
-    this.documentStore = createInstance({
-      name: 'documentCache',
-      storeName: 'documents',
-    });
+    this.documentStore = createDocumentStore();
   }
 
   async store(documentId: string, data: Uint8Array): Promise<void> {
@@ -110,6 +120,76 @@ export class LocalForageDocumentStorage implements DocumentStorage {
 
   private async setLRUKeys(keys: string[]): Promise<void> {
     await this.documentStore.setItem(LRU_KEYS, keys);
+  }
+}
+
+/**
+ * Deletes the whole document cache, including all documents that were
+ * previously stored by {@link LocalForageDocumentStorage}.
+ */
+export async function deleteDocumentCache(): Promise<void> {
+  try {
+    await createDocumentStore().dropInstance({ name: DOCUMENT_CACHE_NAME });
+  } catch (err) {
+    getLogger('DocumentStorage').warn('Could not delete document cache', err);
+  }
+}
+
+/**
+ * Deletes the given documents from the document cache.
+ */
+export async function deleteDocumentsFromCache(
+  documentIds: string[],
+): Promise<void> {
+  const documentIdsToDelete = documentIds.filter((id) => id !== LRU_KEYS);
+
+  if (documentIdsToDelete.length === 0) {
+    return;
+  }
+
+  try {
+    const documentStore = createDocumentStore();
+
+    // Remove the documents from the LRU keys first.
+    const lruKeys = await documentStore.getItem(LRU_KEYS);
+    if (lruKeys && Array.isArray(lruKeys)) {
+      await documentStore.setItem(
+        LRU_KEYS,
+        lruKeys.filter((key) => !documentIdsToDelete.includes(key)),
+      );
+    }
+
+    for (const documentId of documentIdsToDelete) {
+      await documentStore.removeItem(documentId);
+    }
+  } catch (err) {
+    getLogger('DocumentStorage').warn(
+      'Could not delete documents from document cache',
+      err,
+    );
+  }
+}
+
+/**
+ * Deletes all documents from the document cache except the given ones.
+ */
+export async function pruneDocumentCache(
+  documentIdsToKeep: string[],
+): Promise<void> {
+  try {
+    const documentStore = createDocumentStore();
+    const storedKeys = await documentStore.keys();
+    const lruKeys = await documentStore.getItem(LRU_KEYS);
+    const cachedDocumentIds = new Set([
+      ...storedKeys,
+      ...(Array.isArray(lruKeys) ? lruKeys : []),
+    ]);
+
+    await deleteDocumentsFromCache(
+      [...cachedDocumentIds].filter((id) => !documentIdsToKeep.includes(id)),
+    );
+  } catch (err) {
+    getLogger('DocumentStorage').warn('Could not prune document cache', err);
   }
 }
 

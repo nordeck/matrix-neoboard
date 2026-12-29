@@ -1,5 +1,5 @@
 /*
- * Copyright 2023 Nordeck IT + Consulting GmbH
+ * Copyright 2023-2026 Nordeck IT + Consulting GmbH
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -15,7 +15,12 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { LocalForageDocumentStorage } from './localForageDocumentStorage';
+import {
+  deleteDocumentCache,
+  deleteDocumentsFromCache,
+  LocalForageDocumentStorage,
+  pruneDocumentCache,
+} from './localForageDocumentStorage';
 
 describe('LocalForageDocumentStorage', () => {
   let storage: LocalForageDocumentStorage;
@@ -97,5 +102,134 @@ describe('LocalForageDocumentStorage', () => {
     await storage.store('document5', document5);
 
     await expect(storage.load('document2')).resolves.toEqual(undefined);
+  });
+});
+
+describe('deleteDocumentCache', () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('should delete all cached documents', async () => {
+    const storage = new LocalForageDocumentStorage();
+    const document0 = new Uint8Array([0, 0, 0, 0]);
+    const document1 = new Uint8Array([1, 1, 1, 1]);
+    await storage.store('document0', document0);
+    await storage.store('document1', document1);
+
+    await deleteDocumentCache();
+
+    await expect(storage.load('document0')).resolves.toEqual(undefined);
+    await expect(storage.load('document1')).resolves.toEqual(undefined);
+    expect(
+      Object.keys(window.localStorage).filter((key) =>
+        key.startsWith('documentCache/'),
+      ),
+    ).toEqual([]);
+  });
+});
+
+describe('deleteDocumentsFromCache', () => {
+  let storage: LocalForageDocumentStorage;
+  const document0 = new Uint8Array([0, 0, 0, 0]);
+  const document1 = new Uint8Array([1, 1, 1, 1]);
+  const document2 = new Uint8Array([2, 2, 2, 2]);
+
+  beforeEach(async () => {
+    window.localStorage.clear();
+
+    storage = new LocalForageDocumentStorage();
+    await storage.store('document0', document0);
+    await storage.store('document1', document1);
+    await storage.store('document2', document2);
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('should delete some documents and keep others', async () => {
+    await deleteDocumentsFromCache(['document0', 'document2']);
+
+    await expect(storage.load('document0')).resolves.toEqual(undefined);
+    await expect(storage.load('document1')).resolves.toEqual(document1);
+    await expect(storage.load('document2')).resolves.toEqual(undefined);
+  });
+
+  it('should remove the deleted documents from the LRU keys', async () => {
+    await deleteDocumentsFromCache(['document0', 'document2']);
+
+    expect(
+      JSON.parse(window.localStorage.getItem('documentCache/documents/lru')!),
+    ).toEqual(['document1']);
+  });
+});
+
+describe('pruneDocumentCache', () => {
+  let storage: LocalForageDocumentStorage;
+  const document0 = new Uint8Array([0, 0, 0, 0]);
+  const document1 = new Uint8Array([1, 1, 1, 1]);
+  const document2 = new Uint8Array([2, 2, 2, 2]);
+
+  beforeEach(async () => {
+    window.localStorage.clear();
+
+    storage = new LocalForageDocumentStorage();
+    await storage.store('document0', document0);
+    await storage.store('document1', document1);
+    await storage.store('document2', document2);
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('should delete all documents except the given ones', async () => {
+    await pruneDocumentCache(['document1', 'document3']);
+
+    await expect(storage.load('document0')).resolves.toEqual(undefined);
+    await expect(storage.load('document1')).resolves.toEqual(document1);
+    await expect(storage.load('document2')).resolves.toEqual(undefined);
+    expect(
+      JSON.parse(window.localStorage.getItem('documentCache/documents/lru')!),
+    ).toEqual(['document1']);
+  });
+
+  it('should delete all documents if none are kept', async () => {
+    await pruneDocumentCache([]);
+
+    await expect(storage.load('document0')).resolves.toEqual(undefined);
+    await expect(storage.load('document1')).resolves.toEqual(undefined);
+    await expect(storage.load('document2')).resolves.toEqual(undefined);
+    expect(
+      JSON.parse(window.localStorage.getItem('documentCache/documents/lru')!),
+    ).toEqual([]);
+  });
+
+  it('should remove documents from the LRU keys that are no longer stored', async () => {
+    window.localStorage.setItem(
+      'documentCache/documents/lru',
+      JSON.stringify(['document2', 'document1', 'document0', 'document3']),
+    );
+
+    await pruneDocumentCache(['document1']);
+
+    expect(
+      JSON.parse(window.localStorage.getItem('documentCache/documents/lru')!),
+    ).toEqual(['document1']);
+  });
+
+  it('should not fail if pruning is not possible', async () => {
+    vi.spyOn(window.localStorage.__proto__, 'getItem').mockImplementation(
+      () => {
+        throw new Error();
+      },
+    );
+
+    await expect(pruneDocumentCache(['document1'])).resolves.toBeUndefined();
   });
 });

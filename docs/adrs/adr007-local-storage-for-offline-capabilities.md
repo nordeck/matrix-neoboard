@@ -48,6 +48,9 @@ We prefer storing data in IndexedDB as it has support for binary data (like `Uin
 As localStorage and IndexedDB don't automatically evict old unused data, we will use a least recently used (LRU) storage policy with a fixed size.
 This avoids that we run into the size quota of the storage.
 
+For security sensitive environments that do not wish to store data on the browser, we provide an operator flag to disable the document cache.
+This may lead to loss of data in situations where the user has made changes to the whiteboard's contents and closes the widget or browser window before it sends out a snapshot of the updated contents.
+
 ## Consequences
 
 To avoid dealing with the complexity of IndexedDB and the complexity to handle both localStorage and IndexedDB, we can use a common wrapper like [LocalForage][localforage].

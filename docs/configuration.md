@@ -17,7 +17,20 @@ REACT_APP_HELP_CENTER_URL="https://github.com/nordeck/matrix-neoboard"
 # optional: Enable connection to React standalone devtools
 # Only works in development builds
 REACT_APP_DEVTOOLS=true
+
+# optional: Set to `false` to disable the local document cache and delete
+# documents that were cached before (default: `true`)
+REACT_APP_DOCUMENT_CACHE=true
 ```
+
+### Document cache
+
+By default, NeoBoard caches whiteboard documents in the browser (IndexedDB, or localStorage as a fallback).
+
+Set `REACT_APP_DOCUMENT_CACHE=false` if whiteboard content must not be stored in the browser.
+NeoBoard then loads documents only from the room and deletes any previously cached documents when the widget starts.
+
+Disabling the document cache will keep whiteboard data off the browser storage but may lead to loss of data. See [ADR007][adr007] for more details.
 
 ### Customization
 
@@ -77,3 +90,5 @@ The calculation base for these settings is:
 You can find more information about where to set the rate limiting settings [in the Synapse configuration manual](https://element-hq.github.io/synapse/latest/usage/configuration/config_documentation.html#ratelimiting).
 
 Loosening the rate limiting settings also means people are allowed to send more messages to a room or upload more media files within a short time outside of NeoBoard, so these settings should be adjusted with care.
+
+[adr007]: ./adrs/adr007-local-storage-for-offline-capabilities.md

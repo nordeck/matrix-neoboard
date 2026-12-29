@@ -1,5 +1,5 @@
 /*
- * Copyright 2023 Nordeck IT + Consulting GmbH
+ * Copyright 2023-2026 Nordeck IT + Consulting GmbH
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -32,7 +32,11 @@ import {
   takeUntil,
   tap,
 } from 'rxjs';
-import { isInfiniteCanvasMode, isMatrixRtcMode } from '../lib';
+import {
+  isDocumentCacheEnabled,
+  isInfiniteCanvasMode,
+  isMatrixRtcMode,
+} from '../lib';
 import { Whiteboard } from '../model';
 import { StoreType } from '../store';
 import {
@@ -235,7 +239,9 @@ export class WhiteboardInstanceImpl implements WhiteboardInstance {
       );
     }
 
-    const storage = new LocalForageDocumentStorage();
+    const storage = isDocumentCacheEnabled()
+      ? new LocalForageDocumentStorage()
+      : undefined;
 
     const whiteboardDocumentVersion = isInfiniteCanvasMode()
       ? WhiteboardDocumentVersion.v1

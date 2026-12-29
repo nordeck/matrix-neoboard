@@ -1,5 +1,5 @@
 /*
- * Copyright 2023 Nordeck IT + Consulting GmbH
+ * Copyright 2023-2026 Nordeck IT + Consulting GmbH
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -20,6 +20,7 @@ export { filterRecord } from './filterRecord';
 export { findForegroundColor } from './findForegroundColor';
 export { acquireImageUrl, releaseImageUrl } from './imageBlobCache';
 export { isDefined } from './isDefined';
+export { isDocumentCacheEnabled } from './isDocumentCacheEnabled';
 export { isInfiniteCanvasMode } from './isInfiniteCanvasMode';
 export { isMatrixRtcMode } from './isMatrixRtcMode';
 export { setLocale } from './locale';
